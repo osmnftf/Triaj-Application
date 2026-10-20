@@ -1,0 +1,16 @@
+# Kişisel/oturum verisi asla commit edilmez (CLAUDE.md)
+*.db
+*.db-journal
+audio/
+data/
+*.wav
+*.bin
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Arduino derleme çıktısı
+build/
