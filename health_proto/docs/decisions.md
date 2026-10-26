@@ -35,3 +35,17 @@ onay yoksa collector `--no-audio` ile çalışır.
 ## 2026-10-26 · A · Oturum notları `anahtar=değer` biçiminde
 `protocol=v1 task=rest|motion|nofinger` gibi notlar ML veri setinde etiket ve filtre olarak kullanılır;
 serbest metin elle temizlik gerektirirdi. Asıl DB şemasında (B) bu alanlar sütun olabilir.
+
+## 2026-10-20 · A · Simülatör TCP üzerinden de yayın yapar
+Windows'ta sanal seri port çifti (com0com) kurulum ister; TCP sunucusu kurulumsuz çalışır.
+Collector `socket://host:port`, Node.js geçidi `net.connect` ile aynı bayt akışını okur. Seri port
+hedefi (`--serial`) de korunur.
+
+## 2026-11-02 · A · Cihaz geçidi ayrı klasörde: `device_gateway/`
+B'nin API geçidiyle karışmasın diye cihaz geçidi (A) ayrı klasörde ve kendi `package.json`'ı ile durur.
+Çerçeve çözücü JS'e taşındı; Python referansıyla aynı davrandığı altın test verisiyle
+(`device_gateway/test/fixtures/`) doğrulanır.
+
+## 2026-11-02 · A · Geçit önce JSONL yazar, gRPC sensor.proto sabitlenince
+`sensor.proto` (B) gelmeden geçit bloklanmasın diye çerçeveler düz mesajlara çevrilip JSONL yazılıyor.
+Mesaj alanları `docs/gateway_messages.md`'de B'ye öneri olarak duruyor; gRPC çıkışı Hafta 3'te eklenir.
