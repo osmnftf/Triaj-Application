@@ -14,3 +14,7 @@ __pycache__/
 
 # Arduino derleme çıktısı
 build/
+
+# Ortam değişkenleri / API anahtarları (CLAUDE.md: asla commit edilmez)
+.env
+.env.*
