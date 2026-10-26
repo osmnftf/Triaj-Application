@@ -1,6 +1,7 @@
 // health_node.ino — ESP32-S3 sensör düğümü (sahibi: A, destek: B)
 //
-// DURUM: DONANIMDA DENENMEDİ. Derlenmedi (geliştirme makinesinde arduino-cli yok).
+// DURUM: DONANIMDA DENENMEDİ. Derleniyor: arduino-cli 1.3.1, esp32:esp32@2.0.17,
+//        FQBN esp32:esp32:esp32s3:CDCOnBoot=cdc (2026-10-26).
 // Denendiğinde hangi kart/sensörle denendiği docs/hardware_log.md'ye yazılmalı.
 //
 // Akış: sensörler → seri çerçeve (docs/serial_protocol.md) → USB → PC collector / cihaz geçidi.
@@ -39,6 +40,7 @@ static const int PPG_FS = 100;                 // 400 Hz / sampleAverage 4
 static const int IMU_FS = 50;
 static const int AUDIO_FS = 16000;
 static const int AUDIO_CHUNK = 512;
+static const int AUDIO_SHIFT = 14;             // 32 bit yuva → PCM16; kazanç DOĞRULANMADI (inmp441_test)
 static const int MAX_PPG = 40;                 // çerçeve başına tampon (beklenen 25)
 static const int MAX_IMU = 20;                 // çerçeve başına tampon (beklenen 12-13)
 
@@ -201,7 +203,7 @@ static void audioTask(void *) {
     if (i2s_read(I2S_NUM_0, raw, sizeof(raw), &got, portMAX_DELAY) != ESP_OK || got != sizeof(raw)) continue;
     for (int i = 0; i < AUDIO_CHUNK; i++) {
       // 24 bit veri 32 bit yuvanın üstünde; >>14 = +6 dB kazanç (DOĞRULANMADI, kayda göre ayarlanacak)
-      int32_t s = raw[i] >> 14;
+      int32_t s = raw[i] >> AUDIO_SHIFT;
       pcm[i] = (int16_t)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
     }
     sendFrame(FT_AUDIO, (const uint8_t *)pcm, sizeof(pcm));
