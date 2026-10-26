@@ -128,6 +128,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--source", choices=["hardware", "simulator", "synthetic"], default="hardware")
     p.add_argument("--db", default="data/health.db")
     p.add_argument("--audio-dir", default="data/audio")
+    p.add_argument("--no-audio", action="store_true", help="ses kaydı onayı yoksa: AUDIO çerçeveleri yazılmaz")
     p.add_argument("--duration", type=float, default=0, help="saniye; 0 = Ctrl+C'ye kadar")
     return p.parse_args(argv)
 
@@ -145,7 +146,8 @@ def main(argv: list[str] | None = None) -> int:
 
     storage = SQLiteStorage(args.db)
     session_id = storage.create_session(args.subject, consent=True, notes=args.notes, source=args.source)
-    collector = Collector(storage, session_id, args.subject, Path(args.audio_dir))
+    audio_dir = None if args.no_audio else Path(args.audio_dir)
+    collector = Collector(storage, session_id, args.subject, audio_dir)
     decoder = FrameDecoder()
     print(f"oturum {session_id} başladı ({args.subject}), port={args.port}")
 
