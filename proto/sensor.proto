@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package iot.sensors;
+
+import "google/protobuf/timestamp.proto";
+
+message SensorData {
+  string device_id = 1;                    
+  google.protobuf.Timestamp timestamp = 2;   
+
+ 
+  oneof payload {
+    HeartRate heart_rate = 3;
+    AudioData audio = 4;
+    Temperature temperature = 5;
+    MotionData motion = 6;
+  }
+}
+
+
+message HeartRate {
+  int32 bpm = 1;                           
+  float spo2 = 2;                          
+
+
+message AudioData {
+  float decibel = 1;                       
+  bytes raw_pcm_data = 2;                  
+  int32 sample_rate = 3;                   
+
+
+message Temperature {
+  float celsius = 1;                       
+}
+
+
+message MotionData {
+  
+  float accel_x = 1;
+  float accel_y = 2;
+  float accel_z = 3;
+  
+
+  float gyro_x = 4;
+  float gyro_y = 5;
+  float gyro_z = 6;
+  
+  bool motion_detected = 7;                
+}
+
+service SensorService {
+  rpc StreamSensorData(stream SensorData)
+      returns (StreamResponse);
+}
+
+message StreamResponse {
+  bool success = 1;
+  string message = 2;
+}
