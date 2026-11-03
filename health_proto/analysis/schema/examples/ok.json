@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "pipeline_version": "0.1.0",
+  "session_id": null,
+  "subject_code": null,
+  "source": "simulator",
+  "analyzed_at": "2026-10-20T17:07:59+00:00",
+  "window": {
+    "start_s": 0.0,
+    "end_s": 60.0,
+    "duration_s": 60.0
+  },
+  "quality": {
+    "status": "ok",
+    "message": null,
+    "reasons": [],
+    "metrics": {
+      "recording_duration_s": 60.0,
+      "frames_missing_fraction": 0.0,
+      "fraction_moving": 0.0,
+      "ppg_dc_ir": 120022.0,
+      "perfusion_index": 0.0077,
+      "audio_rms_dbfs": -31.3,
+      "audio_clip_fraction": 0.0
+    }
+  },
+  "vitals": {
+    "heart_rate": {
+      "value": 72.3,
+      "unit": "bpm",
+      "confidence": 1.0,
+      "method": "ppg_peaks"
+    },
+    "spo2": {
+      "value": 97.0,
+      "unit": "%",
+      "confidence": 0.5,
+      "method": "ratio_of_ratios",
+      "calibrated": false
+    },
+    "respiration_rate": {
+      "value": 14.0,
+      "unit": "breaths/min",
+      "confidence": 1.0,
+      "method": "fused_ppg_audio"
+    },
+    "skin_temperature": {
+      "value": 33.15,
+      "unit": "degC",
+      "confidence": 0.8,
+      "method": "max30205_median"
+    }
+  },
+  "motion": {
+    "imu_available": true,
+    "fraction_moving": 0.0,
+    "index_g": 0.004
+  },
+  "disclaimer": "Araştırma prototipi; tıbbi cihaz değildir ve teşhis koymaz. Değerler referans cihazla doğrulanmamıştır."
+}
