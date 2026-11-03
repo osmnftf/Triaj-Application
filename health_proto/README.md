@@ -4,7 +4,8 @@ Evde ön tarama ve doktora yönlendirme **araştırma prototipi**. Tıbbi cihaz 
 Proje kuralları: [`../CLAUDE.md`](../CLAUDE.md).
 
 Hafta 1-2 — A şeridi: firmware, sensör testleri, seri çerçeve sözleşmesi, veri toplayıcı, onam formu,
-ölçüm protokolü (H1); sensör simülatörü ve cihaz geçidi (H2). Plan: [`../ROADMAP.md`](../ROADMAP.md).
+ölçüm protokolü (H1); sensör simülatörü, cihaz geçidi ve simülatörle ilk oturum kaydı (H2); analiz sonuç
+şablonu taslağı (H3'ten öne çekildi). Plan: [`../ROADMAP.md`](../ROADMAP.md).
 
 ```
 firmware/health_node/health_node.ino  ESP32-S3 firmware (DONANIMDA DENENMEDİ)
@@ -14,7 +15,9 @@ pc/storage.py                         Storage arayüzü + SQLiteStorage (geçici
 pc/collector.py                       seri/TCP akışı → SQLite + WAV (--consent zorunlu)
 pc/reference.py                       referans cihaz ölçümü ekleme
 pc/link_check.py                      kaydetmeden bağlantı/sensör kontrolü (oturum öncesi)
+pc/app.py                             Streamlit prototip arayüz (geçici; asıl arayüz C'nin Vue.js'i)
 simulator/                            sentetik oturum + kayıtlı oturumu tekrar oynatma (TCP/seri/dosya)
+analysis/                             ham oturum → kalite kapısı → analiz sonuç şablonu (JSON Schema)
 device_gateway/                       Node.js cihaz geçidi: seri/TCP → mesaj → JSONL (gRPC Hafta 3)
 docs/                                 sözleşme, onam formu, ölçüm protokolü, karar notları, donanım kaydı
 tests/                                pytest
@@ -38,6 +41,14 @@ python simulator/simulator.py --synthetic --hr 80 --rr 16 --tcp 7000 --loop
 # 2. terminal: kaydet (collector) veya geçitten geçir
 python pc/collector.py --port socket://127.0.0.1:7000 --subject S900 --consent --source synthetic --duration 65
 node device_gateway/src/cli.js --port socket://127.0.0.1:7000 --out data/gw.jsonl --session demo --reconnect
+```
+
+Simülatör TCP'de aynı anda **tek istemciye** yayın yapar; collector ile geçidi ayrı ayrı çalıştırın.
+
+```bash
+# 3. kaydedilen oturumu analiz et (sonuç şablonu: docs/analysis_result.md)
+python analysis/analyze.py --db data/health.db --session 1 --out data/result1.json
+streamlit run pc/app.py -- --db data/health.db   # isteğe bağlı görsel kontrol
 ```
 
 Senaryolar: `--motion burst|constant`, `--no-finger`, `--spo2 92`, `--duration 15` (çok kısa), `--seed N`.
@@ -68,6 +79,7 @@ I2S BCLK=4, WS=5, SD=6; radar RX=18, TX=17. Denemeleri [`docs/hardware_log.md`](
 - Ölçüm protokolü (taslak): [`docs/measurement_protocol.md`](docs/measurement_protocol.md)
 - Sensör simülatörü: [`docs/simulator.md`](docs/simulator.md)
 - Geçit mesajları (`sensor.proto` için öneri, B karar verir): [`docs/gateway_messages.md`](docs/gateway_messages.md)
+- Analiz sonuç şablonu (taslak v1.0, H3'te sabitlenir; bekleyen C ve B): [`docs/analysis_result.md`](docs/analysis_result.md)
 
 ## Durum
 
@@ -77,5 +89,7 @@ I2S BCLK=4, WS=5, SD=6; radar RX=18, TX=17. Denemeleri [`docs/hardware_log.md`](
 | Cihaz geçidi (Node.js) | `npm test` geçiyor; simülatörle uçtan uca denendi; seri port ESP32 ile denenmedi |
 | Firmware ve sensör test sketch'leri | ESP32-S3 için **derleniyor** (esp32 2.0.17); **donanımda denenmedi** |
 | Onam formu, ölçüm protokolü | taslak; ekip onayı bekliyor |
-| Cihaz geçidi (gRPC), analiz sonuç şablonu | Hafta 3 |
-| Sinyal işleme, kalite kapısı | Hafta 4-5 |
+| İlk oturum kaydı | **simülatörle** yapıldı (2026-11-03: sentetik 80 bpm / 16 nefes/dk → analiz 80 bpm / 16 nefes/dk); gerçek kartla kayıt donanım gelince |
+| Analiz hattı ve kalite kapısı (ilk sürüm) | pytest geçiyor; eşikler **yalnızca sentetik veriyle** seçildi |
+| Cihaz geçidi (gRPC), analiz şablonunun sabitlenmesi | Hafta 3 (`sensor.proto` bekleniyor) |
+| Sinyal işleme ve kalite kapısının gerçek veriyle ayarı | Hafta 4-5 |

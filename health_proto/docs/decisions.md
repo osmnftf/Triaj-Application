@@ -49,3 +49,14 @@ B'nin API geçidiyle karışmasın diye cihaz geçidi (A) ayrı klasörde ve ken
 ## 2026-11-02 · A · Geçit önce JSONL yazar, gRPC sensor.proto sabitlenince
 `sensor.proto` (B) gelmeden geçit bloklanmasın diye çerçeveler düz mesajlara çevrilip JSONL yazılıyor.
 Mesaj alanları `docs/gateway_messages.md`'de B'ye öneri olarak duruyor; gRPC çıkışı Hafta 3'te eklenir.
+
+## 2026-11-03 · A · Analiz sonuç şablonu Hafta 3'ten öne çekildi
+C'nin ajan araçları ve B'nin rapor servisi bu şablonu bekliyor; simülatör hazır olduğu için taslak v1.0
+şimdi yazıldı. Çıktı yalnızca sayısal tahmin ve kalite içerir, triyaj kararı içermez. `retry` durumunda
+tüm vital değerleri `null` döner (kalite kapısı kuralı). Hafta 3 sonuna kadar C ve B yorumuyla sabitlenir.
+
+## 2026-11-03 · A · İlk oturum kaydı simülatörle
+Kart henüz yok; Hafta 2'nin "ilk oturum kaydı" maddesi sentetik oturumla (S900, `source=synthetic`)
+yapıldı ve analiz hattından geçirildi. Donanımla ilk kayıt `docs/hardware_log.md`'ye ayrıca yazılacak.
+Simülatör TCP'de tek istemciye yayın yaptığından collector ve geçit aynı anda bağlanamaz; gerekirse
+Hafta 3'te çoklu istemci eklenir.
