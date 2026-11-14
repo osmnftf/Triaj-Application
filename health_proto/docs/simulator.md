@@ -22,7 +22,7 @@ aynı zamanlamayla üretir. B ve C donanımı beklemez.
 | --- | --- |
 | `--synthetic` | parametreli sentetik oturum |
 | `--replay ID --db data/health.db` | collector'ın kaydettiği oturumu (sensör + WAV) tekrar oynatır |
-| `--tcp PORT` | TCP sunucusu; istemci `socket://127.0.0.1:PORT` |
+| `--tcp PORT` | TCP sunucusu; istemci `socket://127.0.0.1:PORT`. `--loop` ile birden çok istemci aynı anda bağlanabilir (collector + geçit); her biri akışı baştan, kendi HELLO'suyla alır |
 | `--serial COMx` | sanal seri port çiftine yazar (ör. com0com) |
 | `--out FILE` | ham bayt akışını dosyaya yazar (bekleme yok) |
 | `--speed 1` / `0` | gerçek zaman / beklemeden |

@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import socket
 import sys
+import threading
 import time
 import wave
 from pathlib import Path
@@ -118,23 +119,31 @@ def stream(events: list[Event], write: Callable[[bytes], None], speed: float = 1
     return sent
 
 
-def serve_tcp(events_fn: Callable[[], list[Event]], port: int, speed: float, loop: bool, host: str = "127.0.0.1") -> None:
-    with socket.create_server((host, port)) as srv:
+def _serve_client(conn: socket.socket, addr, events_fn: Callable[[], list[Event]], speed: float, loop: bool) -> None:
+    print(f"bağlandı: {addr}")
+    with conn:
+        try:
+            while True:
+                n = stream(events_fn(), conn.sendall, speed)
+                print(f"  {n} bayt gönderildi ({addr[1]})")
+                if not loop:
+                    break
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            print(f"istemci bağlantıyı kapattı ({addr[1]})")
+
+
+def serve_tcp(events_fn: Callable[[], list[Event]], port: int, speed: float, loop: bool, host: str = "127.0.0.1",
+              srv: socket.socket | None = None) -> None:
+    """--loop yokken tek istemciye bir kez oynatıp çıkar. --loop ile birden çok istemci aynı anda
+    bağlanabilir (collector + geçit); her istemci akışı kendi HELLO'sundan, baştan alır."""
+    with srv or socket.create_server((host, port)) as srv:
         print(f"simülatör tcp://{host}:{port} dinliyor (collector: --port socket://{host}:{port})")
         while True:
             conn, addr = srv.accept()
-            print(f"bağlandı: {addr}")
-            with conn:
-                try:
-                    while True:
-                        n = stream(events_fn(), conn.sendall, speed)
-                        print(f"  {n} bayt gönderildi")
-                        if not loop:
-                            break
-                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-                    print("istemci bağlantıyı kapattı")
             if not loop:
+                _serve_client(conn, addr, events_fn, speed, loop)
                 return
+            threading.Thread(target=_serve_client, args=(conn, addr, events_fn, speed, loop), daemon=True).start()
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
