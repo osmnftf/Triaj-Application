@@ -60,3 +60,29 @@ Kart henüz yok; Hafta 2'nin "ilk oturum kaydı" maddesi sentetik oturumla (S900
 yapıldı ve analiz hattından geçirildi. Donanımla ilk kayıt `docs/hardware_log.md`'ye ayrıca yazılacak.
 Simülatör TCP'de tek istemciye yayın yaptığından collector ve geçit aynı anda bağlanamaz; gerekirse
 Hafta 3'te çoklu istemci eklenir.
+
+## 2026-11-14 · A · gRPC çıkışı A'nın proto önerisiyle; B'nin sensor.proto'su derlenmiyor
+B'nin `proto/sensor.proto` dosyası (`b/week1-sensor-proto`, b080da4) iki kapanmamış mesaj ve çift tanım
+yüzünden derlenmiyor; ayrıca ham PPG yerine bpm/spo2 taşıyor, oysa bunları geçit bilmez. Geçit bloklanmasın
+diye gRPC çıkışı `device_gateway/proto/sensor_proposal.proto` ile yazıldı: B'nin paket/servis/RPC/zarf adları
+korunur, yalnızca payload ham paketlere çevrilir. Bulgular `docs/sensor_proto_review.md`'de; karar B'nin.
+Proto çalışma anında yüklendiği için (`--proto`) B'nin dosyasına geçiş yalnızca `grpc_sink.js`'deki eşlemeyi etkiler.
+
+## 2026-11-14 · A · gRPC'de geri basınç: sensör bekler, ses atılır; servis yokken geçit durmaz
+Sensör paketleri analiz için vazgeçilmez, ses ise bant genişliğinin çoğu; servis yavaşsa ses parçaları
+sayılarak atılır. Servis yokken mesajlar atılır ve en erken 1 s sonra yeni akış açılır; yeni akış son
+`device_info` ile başlar ki servis örnekleme hızlarını bilsin. Geçit DB'ye yazmaz ve tamponlamaz —
+kalıcılık B'nin servisinin işi.
+
+## 2026-11-14 · A · Sahte SensorService yalnızca test/deneme için
+`device_gateway/tools/mock_sensor_service.js` akışı sayar, hiçbir şey kaydetmez. Veri hattı kapısı
+("veri gRPC ile veritabanına yazılır") bununla **kapanmaz**; B'nin gRPC → PostgreSQL servisi gerekir.
+
+## 2026-11-14 · A · Analiz sonuç şablonu v1.0 A tarafında donduruldu
+Hafta 2'deki taslağa alan eklenmedi. Şema, örnekler, kalite kodu tablosu ve `analyze.py` bir sözleşme
+testiyle (`tests/test_analysis_contract.py`) birbirine bağlandı. C ve B'den yorum gelmedi; onayları
+Trello kartında bekleniyor, o zamana kadar durum "sabitleme adayı".
+
+## 2026-11-14 · A · Simülatör TCP'de `--loop` ile çoklu istemci
+Collector ve geçit aynı anda bağlanabilsin diye her istemci ayrı iş parçacığında, akışı baştan alır.
+`--loop` yokken davranış aynı (tek istemci, bir kez). Bayt akışı ve HELLO alanları değişmedi.

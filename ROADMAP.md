@@ -2,7 +2,7 @@
 
 Evde ön tarama ve doktora yönlendirme prototipi (tıbbi cihaz değildir). 3 kişi, 8 hafta: **26 Ekim – 20 Aralık 2026**, ardından aralık sonuna kadar yaklaşık 10 gün tampon. İş takibi Trello'da, kod ve kararlar bu depoda.
 
-- Trello panosu: _bağlantı eklenecek (herkese açık)_
+- Trello panosu (herkese açık): <https://trello.com/b/2VVDG08o/triaj-application>
 - Sunum şablonu ve kesin takvim duyurulunca son hafta öne çekilebilir.
 
 ## Kişiler
