@@ -86,3 +86,27 @@ Trello kartında bekleniyor, o zamana kadar durum "sabitleme adayı".
 ## 2026-11-14 · A · Simülatör TCP'de `--loop` ile çoklu istemci
 Collector ve geçit aynı anda bağlanabilsin diye her istemci ayrı iş parçacığında, akışı baştan alır.
 `--loop` yokken davranış aynı (tek istemci, bir kez). Bayt akışı ve HELLO alanları değişmedi.
+
+## 2026-11-15 · A · Nabız ve solunumda yarı hız hatası: en kısa güçlü otokorelasyon tepesi
+Sentetik ızgara değerlendirmesi (`analysis/evaluate.py`) iki hata buldu: zayıf perfüzyon + gürültüde nabız
+110–180 bpm'de yarıya/üçte bire düşüyordu (54 durumun 22'si ölçüt dışı, üstelik kalite `ok`), hızlı solunum +
+yavaş nabızda PPG solunumu yarıya düşüyordu. Neden: otokorelasyon periyodun katlarında da tepe yapar ve
+en yüksek tepe 2T/3T olabilir; tepe sayımı bu periyotla sınırlandığı için iki yöntem birbirini doğruluyordu.
+Çözüm: en yüksek tepenin %85'ine ulaşan en kısa gecikmeli tepe seçilir. Ses zarfında uygulanmaz, çünkü orada
+nefes alma/verme tümsekleri yarı periyotta gerçekten güçlü bir tepe yapar.
+
+## 2026-11-15 · A · Nabız, medyan yerine medyana yakın aralıkların ortalamasından
+Tepe konumları 10 ms'ye yuvarlı olduğundan medyan aralık 150 bpm'de 150/153.8 basamakları veriyordu
+(hata 3.8 bpm, ölçüt dışı). Medyanın ±%25'i içindeki aralıkların ortalaması basamağı ortalar; kaçan veya
+fazla sayılan vuruşlar dışarıda kalır. Şema değişmedi, `pipeline_version` 0.2.0 oldu.
+
+## 2026-11-15 · A · Bulgu: perfüzyon indeksi gürültüyle şişiyor (Hafta 5 kalite kapısı işi)
+Aynı zayıf sinyalde temiz kayıt `weak_signal` ile reddedilirken (PI 0.0016–0.0019) gürültülü kayıt geçiyor
+(PI 0.0022–0.0024): PI yüzdelik genlikten hesaplandığı için gürültüyü de sinyal sayıyor ve nabız arttıkça
+düşüyor. Şimdilik değiştirilmedi; verilen değerler bu koşulda doğru (hata < 2 bpm). Kalite kapısı kartında
+(H5) gürültüden bağımsız bir ölçütle ele alınacak.
+
+## 2026-11-15 · A · Referans kıyas tablosu aracı hazır, gerçek veri yok
+`analysis/compare_reference.py` referansı olan oturumları analiz edip ölçüt başına yanlılık/OMH tablosu
+üretir. Kart henüz yok; araç yalnızca sentetik oturumlarla denendi ve o satırları "doğruluk kanıtı değil"
+diye işaretler. Oturum satırları ölçüm verisidir, `data/` altında kalır; rapora yalnızca özet girer.
