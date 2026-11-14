@@ -57,3 +57,12 @@ message StreamResponse {
   bool success = 1;
   string message = 2;
 }
+message StreamResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+service SensorService {
+  rpc StreamSensorData(stream SensorData)
+      returns (StreamResponse);
+}
