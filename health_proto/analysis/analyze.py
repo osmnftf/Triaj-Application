@@ -25,7 +25,7 @@ from analysis import dsp  # noqa: E402
 from analysis.session_data import SessionData, load_session, load_stream  # noqa: E402
 
 SCHEMA_VERSION = "1.0"
-PIPELINE_VERSION = "0.1.0"
+PIPELINE_VERSION = "0.2.0"
 SCHEMA_PATH = Path(__file__).parent / "schema" / "analysis_result.schema.json"
 DISCLAIMER = "Araştırma prototipi; tıbbi cihaz değildir ve teşhis koymaz. Değerler referans cihazla doğrulanmamıştır."
 RETRY_MESSAGE = "Ölçüm kalitesi yetersiz; lütfen hareketsiz durup tekrar ölçün."

@@ -168,13 +168,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     g.add_argument("--motion", choices=["none", "burst", "constant"], default="none")
     g.add_argument("--no-finger", action="store_true")
     g.add_argument("--seed", type=int, default=0)
+    g.add_argument("--ppg-noise", type=float, default=40.0, help="PPG gürültüsü (ADC sayımı, std)")
+    g.add_argument("--perfusion", type=float, default=0.012, help="IR perfüzyon indeksi (zayıf sinyal için düşür)")
     return p.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
     if a.synthetic:
-        params = SyntheticParams(a.duration, a.hr, a.rr, a.spo2, a.temp, a.motion, not a.no_finger, a.seed)
+        params = SyntheticParams(a.duration, a.hr, a.rr, a.spo2, a.temp, a.motion, not a.no_finger, a.seed,
+                                 ppg_noise=a.ppg_noise, perfusion=a.perfusion)
         events_fn = lambda: synthetic_events(params)  # noqa: E731
     else:
         events_fn = lambda: replay_events(a.db, a.replay)  # noqa: E731

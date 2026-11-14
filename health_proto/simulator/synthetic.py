@@ -40,6 +40,8 @@ class SyntheticParams:
     finger: bool = True               # False: parmak sensörde değil
     seed: int = 0
     extra: dict = field(default_factory=dict)
+    ppg_noise: float = 40.0           # PPG ölçüm gürültüsü (ADC sayımı, std)
+    perfusion: float = 0.012          # IR perfüzyon indeksi (AC/DC); soğuk/zayıf temas için düşür
 
 
 @dataclass
@@ -95,7 +97,7 @@ def generate_signals(p: SyntheticParams) -> SyntheticSignals:
     motion_ppg = _motion_envelope(n_ppg, PPG_FS, p.motion, rng)
     if p.finger:
         dc_ir, dc_red = 120_000.0, 95_000.0
-        pi_ir = 0.012                                   # perfüzyon indeksi (AC/DC)
+        pi_ir = p.perfusion                             # perfüzyon indeksi (AC/DC)
         r = (110.0 - p.spo2) / 25.0                     # SpO2 ≈ 110 − 25R ilişkisinin tersi
         pi_red = r * pi_ir
         baseline = 1 + 0.004 * resp + 0.002 * np.sin(2 * np.pi * 0.02 * t)
@@ -104,8 +106,8 @@ def generate_signals(p: SyntheticParams) -> SyntheticSignals:
         art = np.cumsum(rng.normal(0, 1, n_ppg))
         art = sps.filtfilt(*sps.butter(2, [0.5, 6], btype="band", fs=PPG_FS), art)
         art = art / (np.std(art) + 1e-9) * 0.03 * motion_ppg
-        ir = ir * (1 + art) + rng.normal(0, 40, n_ppg)
-        red = red * (1 + art) + rng.normal(0, 40, n_ppg)
+        ir = ir * (1 + art) + rng.normal(0, p.ppg_noise, n_ppg)
+        red = red * (1 + art) + rng.normal(0, p.ppg_noise, n_ppg)
     else:
         ir = 1500 + rng.normal(0, 300, n_ppg)
         red = 1200 + rng.normal(0, 300, n_ppg)

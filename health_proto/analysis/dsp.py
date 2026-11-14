@@ -14,6 +14,7 @@ from scipy import signal as sps
 
 HR_BAND = (0.7, 3.5)     # Hz → 42–210 bpm
 RESP_BAND = (0.1, 0.6)   # Hz → 6–36 nefes/dk
+SUBHARMONIC_RATIO = 0.85  # otokorelasyonda periyodun katı yerine periyodun kendisini seçme eşiği
 
 
 @dataclass
@@ -39,8 +40,14 @@ def perfusion_index(ir: np.ndarray, fs: float) -> tuple[float, float]:
     return dc, float((p95 - p5) / dc)
 
 
-def _dominant_period_acf(x: np.ndarray, fs: float, min_period: float, max_period: float) -> tuple[float | None, float]:
-    """Otokorelasyonun [min,max] aralığındaki en yüksek tepesi → (periyot s, tepe değeri 0..1)."""
+def _dominant_period_acf(x: np.ndarray, fs: float, min_period: float, max_period: float,
+                         first_peak_ratio: float | None = None) -> tuple[float | None, float]:
+    """Otokorelasyonun [min,max] aralığındaki en yüksek tepesi → (periyot s, tepe değeri 0..1).
+
+    Periyodik bir sinyalin otokorelasyonu periyodun katlarında da tepe yapar ve gürültüde 2T/3T tepesi
+    T'ninkini geçebilir (yarı/üçte bir hız hatası). `first_peak_ratio` verilirse en yüksek tepenin bu
+    oranına ulaşan en kısa gecikmeli tepe seçilir.
+    """
     x = x - x.mean()
     if np.allclose(x, 0) or len(x) < fs * max_period * 1.5:
         return None, 0.0
@@ -51,6 +58,8 @@ def _dominant_period_acf(x: np.ndarray, fs: float, min_period: float, max_period
     if len(peaks) == 0:
         return None, 0.0
     best = peaks[np.argmax(acf[lo + peaks])]
+    if first_peak_ratio is not None:
+        best = peaks[np.argmax(acf[lo + peaks] >= first_peak_ratio * acf[lo + best])]
     k = lo + best
     # Parabolik ara değerleme ile alt-örnek periyot
     if 0 < k < len(acf) - 1:
@@ -66,7 +75,7 @@ def heart_rate(ir: np.ndarray, fs: float) -> Estimate:
     x = -bandpass(ir - ir.mean(), fs, *HR_BAND)   # sistolde IR yansıması azalır → ters çevir
     # Otokorelasyon tam vuruş periyodunu verir (dikrotik tümsek/harmonik yerine); tepe
     # aralığını buna göre sınırlamak düşük nabızda ikinci tümseğin sayılmasını önler.
-    period, _ = _dominant_period_acf(x, fs, 1 / HR_BAND[1], 1 / HR_BAND[0])
+    period, _ = _dominant_period_acf(x, fs, 1 / HR_BAND[1], 1 / HR_BAND[0], SUBHARMONIC_RATIO)
     acf_bpm = None if period is None else 60 / period
     min_dist = 0.6 * period if period else 60 / 220
     peaks, _ = sps.find_peaks(x, distance=max(1, int(fs * min_dist)), prominence=0.3 * np.std(x))
@@ -75,7 +84,10 @@ def heart_rate(ir: np.ndarray, fs: float) -> Estimate:
     if len(ibi) < 5:
         return Estimate(None, 0.0, "ppg_peaks", {"reason": "few_beats", "n_beats": int(len(ibi)), "acf_bpm": acf_bpm})
 
-    hr = float(60 / np.median(ibi))
+    # Tepe konumları 1/fs'e yuvarlıdır; medyan aralık yüksek nabızda 3-4 bpm'lik basamak yapar.
+    # Medyana yakın aralıkların ortalaması bu basamağı ortalar, kaçan/fazla vuruşlar dışarıda kalır.
+    med = np.median(ibi)
+    hr = float(60 / np.mean(ibi[np.abs(ibi - med) <= 0.25 * med]))
     ibi_cv = float(np.std(ibi) / np.mean(ibi))
     conf = 1.0
     if acf_bpm is None or abs(hr - acf_bpm) > 8:
@@ -113,7 +125,7 @@ def respiration_from_ppg(ir: np.ndarray, fs: float) -> Estimate:
     x = sps.decimate(ir - ir.mean(), q, ftype="fir") if q > 1 else ir - ir.mean()
     fs2 = fs / q
     x = bandpass(x, fs2, *RESP_BAND, order=2)
-    period, peak = _dominant_period_acf(x, fs2, 1 / RESP_BAND[1], 1 / RESP_BAND[0])
+    period, peak = _dominant_period_acf(x, fs2, 1 / RESP_BAND[1], 1 / RESP_BAND[0], SUBHARMONIC_RATIO)
     if period is None:
         return Estimate(None, 0.0, "ppg_riiv", {"reason": "no_periodicity"})
     return Estimate(round(60 / period, 1), round(peak, 2), "ppg_riiv", {"acf_peak": round(peak, 3)})

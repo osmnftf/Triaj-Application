@@ -45,10 +45,13 @@ Eşikler **sentetik veriyle** seçildi; gerçek sensör verisi ve referans cihaz
 
 ## Yöntemler (özet)
 
+Sentetik veride doğruluk (hat `0.2.0`): [`vitals_evaluation.md`](vitals_evaluation.md). Gerçek oturumlarda referans
+cihaz kıyası `python analysis/compare_reference.py` ile üretilir; henüz gerçek oturum yok.
+
 | Vital | Yöntem |
 | --- | --- |
-| Nabız | IR, 0.7–3.5 Hz bant geçiren; otokorelasyonla vuruş periyodu, buna göre sınırlanmış tepe tespiti; medyan vuruş aralığı |
+| Nabız | IR, 0.7–3.5 Hz bant geçiren; otokorelasyonla vuruş periyodu (periyodun katı yerine en kısa güçlü tepe), buna göre sınırlanmış tepe tespiti; medyana yakın vuruş aralıklarının ortalaması |
 | SpO2 | Oranların oranı R = (AC/DC)kırmızı / (AC/DC)IR; SpO2 ≈ 110 − 25R (kalibre değil) |
-| Solunum | (a) PPG taban çizgisi (RIIV) ve (b) nefes sesi zarfı; ikisi de 0.1–0.6 Hz, otokorelasyon periyodu; uyuşurlarsa güven ağırlıklı ortalama |
+| Solunum | (a) PPG taban çizgisi (RIIV) ve (b) nefes sesi zarfı; ikisi de 0.1–0.6 Hz, otokorelasyon periyodu (PPG'de en kısa güçlü tepe); uyuşurlarsa güven ağırlıklı ortalama |
 | Deri sıcaklığı | Son 10 s medyanı; eğim > 0.02 °C/s ise (ısınma sürüyor) güven düşer |
 | Hareket | 1 s pencerelerde dinamik ivme std > 0.03 g veya jiroskop ort. > 15 °/s → hareketli; analiz en uzun hareketsiz bölümde yapılır |
