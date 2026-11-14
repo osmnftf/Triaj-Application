@@ -5,7 +5,7 @@ USB seri (veya simülatörün TCP) bayt akışını çözüp servislere iletir.
 
 ```
 ESP32 / simülatör ──seri/TCP──▶ frames.js ──▶ messages.js ──▶ sink
-                                (çözücü)      (düz mesaj)     JSONL (Hafta 2) · gRPC (Hafta 3, sensor.proto)
+                                (çözücü)      (düz mesaj)     gRPC (SensorService) · JSONL
 ```
 
 | Dosya | Görev |
@@ -14,8 +14,11 @@ ESP32 / simülatör ──seri/TCP──▶ frames.js ──▶ messages.js ─�
 | `src/messages.js` | Çerçeve → `device_info` / `sensor_batch` / `audio_chunk` / `radar_chunk` ([`../docs/gateway_messages.md`](../docs/gateway_messages.md)) |
 | `src/gateway.js` | Akış çekirdeği + sayaçlar (checksum, seq boşluğu, cihaz yeniden başlaması) |
 | `src/sources.js` | Seri port (`serialport`) veya `socket://host:port` |
-| `src/sinks.js` | JSONL çıkışı |
-| `src/cli.js` | Komut satırı, yeniden bağlanma |
+| `src/sinks.js` | JSONL çıkışı; birden çok çıkışa yazma |
+| `src/grpc_sink.js` | gRPC çıkışı: mesaj → `SensorData`, client-streaming, yeniden bağlanma, geri basınç |
+| `src/cli.js` | Komut satırı, kaynağa yeniden bağlanma |
+| `proto/sensor_proposal.proto` | `sensor.proto` için **öneri** (karar B'nin; bkz. [`../docs/sensor_proto_review.md`](../docs/sensor_proto_review.md)) |
+| `tools/mock_sensor_service.js` | **Sahte** `SensorService`: akışı sayar, kaydetmez. Asıl servis B'nin |
 
 ## Kullanım
 
@@ -24,25 +27,36 @@ cd health_proto/device_gateway
 npm install
 npm test
 
-# simülatörle (health_proto/ içinden, iki terminal)
+# simülatör → geçit → gRPC (health_proto/ içinden, üç terminal)
+node device_gateway/tools/mock_sensor_service.js --port 50051        # B'nin servisi yokken
 python simulator/simulator.py --synthetic --tcp 7000 --loop
-node device_gateway/src/cli.js --port socket://127.0.0.1:7000 --out data/gw.jsonl --session demo --reconnect
+node device_gateway/src/cli.js --port socket://127.0.0.1:7000 --grpc 127.0.0.1:50051 --session demo --reconnect
+
+# yalnızca JSONL
+node device_gateway/src/cli.js --port socket://127.0.0.1:7000 --out data/gw.jsonl --session demo
 
 # ESP32 ile
-node device_gateway/src/cli.js --port COM5 --no-audio
+node device_gateway/src/cli.js --port COM5 --grpc 127.0.0.1:50051 --no-audio
 ```
 
-Seçenekler: `--out FILE|-` (varsayılan stdout), `--session ID`, `--no-audio`, `--reconnect`
+Seçenekler: `--grpc HOST:PORT` (gRPC çıkışı), `--proto DOSYA` (varsayılan öneri proto; B'nin dosyası
+sabitlenince `--proto ../../proto/sensor.proto`), `--out FILE|-` (JSONL; `--grpc` yoksa varsayılan stdout,
+`--grpc` ile birlikte verilirse ikisine de yazılır), `--session ID`, `--no-audio`, `--reconnect`
 (kart çıkarılıp takılırsa veya simülatör yeniden başlarsa bağlanır), `--duration S`, `--baud`.
-Her 5 s'de stderr'e sayaç özeti basılır.
+Her 5 s'de stderr'e sayaç özeti basılır; gRPC'de `written`, `dropped_audio`, `dropped_other`,
+`stream_errors` da görünür. Kapanışta servisin `StreamResponse` yanıtı yazılır.
 
 ## Durum
 
 | Parça | Durum |
 | --- | --- |
 | Çözücü, mesaj çevirisi, JSONL, TCP kaynağı | testli; simülatörle uçtan uca denendi |
+| gRPC çıkışı | testli (sahte servisle); simülatör → geçit → sahte servis denendi (2026-11-14: 30 s oturum, 120/120 sensör paketi, 3000 PPG örneği ulaştı). **B'nin gerçek servisiyle ve DB yazımıyla denenmedi** |
+| `sensor.proto` | geçit A'nın önerisiyle çalışıyor; B'nin dosyası derlenmiyor, karar bekleniyor |
 | Seri port kaynağı | yazıldı, **ESP32 ile denenmedi** |
-| gRPC çıkışı | Hafta 3 — B'nin `sensor.proto`'su bekleniyor |
+
+Not: simülatör `--speed 0` ile (gerçek zamandan hızlı) oynatılırsa geri basınç devreye girer ve ses parçaları
+atılır (yukarıdaki denemede 937 ses parçasının 70'i); sensör paketleri atılmaz.
 
 Altın test verisi Python referansından üretilir: `python device_gateway/test/fixtures/make_golden.py`
 (`health_proto/` içinden). Çerçeve sözleşmesi değişirse önce bu dosya yeniden üretilir.

@@ -2,7 +2,8 @@
 //
 //   JsonlSink  — her mesaj bir JSON satırı (ikili alanlar base64). Hafta 2: B ve C gRPC beklemeden
 //                bu çıktıyla çalışabilir; hata ayıklamada da kullanılır.
-//   GrpcSink   — Hafta 3: B'nin sensor.proto'su sabitlenince doldurulacak (grpc_sink.js).
+//   GrpcSink   — SensorService'e client-streaming gRPC (grpc_sink.js).
+//   TeeSink    — aynı mesajı birden çok sink'e yazar (gRPC + hata ayıklama için JSONL).
 
 export class JsonlSink {
   constructor(stream, { includeAudio = true } = {}) {
@@ -24,6 +25,20 @@ export class JsonlSink {
     if (this.stream !== process.stdout) {
       return new Promise((resolve) => this.stream.end(resolve));
     }
+  }
+}
+
+export class TeeSink {
+  constructor(sinks) {
+    this.sinks = sinks;
+  }
+
+  async write(msg) {
+    for (const s of this.sinks) await s.write(msg);
+  }
+
+  async close() {
+    for (const s of this.sinks) await s.close();
   }
 }
 
