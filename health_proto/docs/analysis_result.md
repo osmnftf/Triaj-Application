@@ -1,10 +1,14 @@
 # Analiz sonuç şablonu (sözleşme v1.0)
 
-Sahibi: **A** · Bekleyen: **C** (ajan araçları), **B** (rapor servisi) · Sabitlenme: Hafta 3
+Sahibi: **A** · Bekleyen: **C** (ajan araçları), **B** (rapor servisi) · Durum: **v1.0 sabitleme adayı**
+(Hafta 3, 2026-11-14) — A tarafında donduruldu ve sözleşme testine bağlandı; C ve B'nin onayı Trello
+kartında bekleniyor. Onaydan sonra alan eklemek/çıkarmak `schema_version` artışı ve `decisions.md` kaydı ister;
+eşik ve yöntem ayarları (`pipeline_version`) şemayı değiştirmez.
 
 - Şema: [`analysis/schema/analysis_result.schema.json`](../analysis/schema/analysis_result.schema.json) (JSON Schema 2020-12)
 - Örnekler: [`analysis/schema/examples/`](../analysis/schema/examples/) — `ok.json`, `motion.json` (retry), `nofinger.json` (retry)
 - Üreten: `python analysis/analyze.py --session N` veya `--stream dosya.bin`
+- Sözleşme testi: `tests/test_analysis_contract.py` — şema, örnekler, aşağıdaki kod tablosu ve `analyze.py` birbirinden kayarsa kırılır
 
 ## Kurallar (ajan ve servisler için)
 
