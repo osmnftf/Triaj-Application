@@ -3,7 +3,8 @@
 Sahibi: **A** · Bekleyen: **C** (ajan araçları), **B** (rapor servisi) · Durum: **v1.0 sabitleme adayı**
 (Hafta 3, 2026-11-14) — A tarafında donduruldu ve sözleşme testine bağlandı; C ve B'nin onayı Trello
 kartında bekleniyor. Onaydan sonra alan eklemek/çıkarmak `schema_version` artışı ve `decisions.md` kaydı ister;
-eşik ve yöntem ayarları (`pipeline_version`) şemayı değiştirmez.
+eşik ve yöntem ayarları (`pipeline_version`) şemayı değiştirmez. `quality.metrics` açık bir sözlüktür
+(sayı veya null); yeni ölçüt eklemek şema sürümünü değiştirmez (0.3.0: `pulse_periodicity`, `pulse_perfusion_index`).
 
 - Şema: [`analysis/schema/analysis_result.schema.json`](../analysis/schema/analysis_result.schema.json) (JSON Schema 2020-12)
 - Örnekler: [`analysis/schema/examples/`](../analysis/schema/examples/) — `ok.json`, `motion.json` (retry), `nofinger.json` (retry)
@@ -30,7 +31,7 @@ eşik ve yöntem ayarları (`pipeline_version`) şemayı değiştirmez.
 | `too_short` | retry | kayıt < 20 s |
 | `motion` | retry | hareketsiz en uzun bölüm < 20 s |
 | `no_finger` | retry | IR DC < 50 000 |
-| `weak_signal` | retry | perfüzyon indeksi < 0.002 |
+| `weak_signal` | retry | nabız bileşeninin perfüzyon indeksi (`pulse_perfusion_index`) < 0.002 veya vuruş periyodikliği (`pulse_periodicity`) < 0.3 |
 | `hr_unavailable` | retry | nabız vuruşu bulunamadı |
 | `motion_partial` | degraded | pencerelerin > %10'unda hareket; yalnızca hareketsiz bölüm kullanıldı |
 | `imu_missing` | degraded | IMU verisi yok, hareket kontrol edilemedi |
@@ -45,7 +46,7 @@ Eşikler **sentetik veriyle** seçildi; gerçek sensör verisi ve referans cihaz
 
 ## Yöntemler (özet)
 
-Sentetik veride doğruluk (hat `0.2.0`): [`vitals_evaluation.md`](vitals_evaluation.md). Gerçek oturumlarda referans
+Sentetik veride doğruluk (hat `0.3.0`): [`vitals_evaluation.md`](vitals_evaluation.md). Gerçek oturumlarda referans
 cihaz kıyası `python analysis/compare_reference.py` ile üretilir; henüz gerçek oturum yok.
 
 | Vital | Yöntem |
@@ -54,4 +55,5 @@ cihaz kıyası `python analysis/compare_reference.py` ile üretilir; henüz ger�
 | SpO2 | Oranların oranı R = (AC/DC)kırmızı / (AC/DC)IR; SpO2 ≈ 110 − 25R (kalibre değil) |
 | Solunum | (a) PPG taban çizgisi (RIIV) ve (b) nefes sesi zarfı; ikisi de 0.1–0.6 Hz, otokorelasyon periyodu (PPG'de en kısa güçlü tepe); uyuşurlarsa güven ağırlıklı ortalama |
 | Deri sıcaklığı | Son 10 s medyanı; eğim > 0.02 °C/s ise (ısınma sürüyor) güven düşer |
+| Nabız sinyali gücü (kapı) | 0.7–8 Hz bantta PI = (p95 − p5)/DC; vuruş periyodundaki otokorelasyon tepesi `pulse_periodicity` ≈ sinyal/(sinyal+gürültü); kapı `pulse_perfusion_index` = PI·√periodiklik kullanır, ham PI gürültüyle şiştiği için kullanılmaz |
 | Hareket | 1 s pencerelerde dinamik ivme std > 0.03 g veya jiroskop ort. > 15 °/s → hareketli; analiz en uzun hareketsiz bölümde yapılır |

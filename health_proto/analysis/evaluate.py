@@ -40,6 +40,7 @@ CONDITIONS: dict[str, dict] = {
     "gürültülü PPG (5×)": {"ppg_noise": 200.0},
     "zayıf perfüzyon (0.3×)": {"perfusion": 0.0036},
     "zayıf perfüzyon + gürültü": {"perfusion": 0.0036, "ppg_noise": 200.0},
+    "nabız yok, yalnız gürültü": {"perfusion": 0.0, "ppg_noise": 400.0},   # beklenen: hepsi retry
 }
 
 

@@ -14,6 +14,7 @@ from scipy import signal as sps
 
 HR_BAND = (0.7, 3.5)     # Hz → 42–210 bpm
 RESP_BAND = (0.1, 0.6)   # Hz → 6–36 nefes/dk
+PULSE_BAND = (0.7, 8.0)  # Hz; HR_BAND gibi ama dalga biçiminin harmonikleri de dahil (yoksa yüksek nabızda AC kırpılır)
 SUBHARMONIC_RATIO = 0.85  # otokorelasyonda periyodun katı yerine periyodun kendisini seçme eşiği
 
 
@@ -31,13 +32,30 @@ def bandpass(x: np.ndarray, fs: float, lo: float, hi: float, order: int = 3) -> 
 
 
 def perfusion_index(ir: np.ndarray, fs: float) -> tuple[float, float]:
-    """(DC, AC/DC). AC = bant geçiren sinyalin 5–95 yüzdelik aralığı."""
+    """(DC, AC/DC). AC = nabız bandındaki sinyalin 5–95 yüzdelik aralığı (gürültü dahil)."""
     dc = float(np.mean(ir))
     if len(ir) < fs * 3 or dc <= 0:
         return dc, 0.0
-    ac = bandpass(ir - dc, fs, *HR_BAND)
+    ac = bandpass(ir - dc, fs, *PULSE_BAND)
     p5, p95 = np.percentile(ac, [5, 95])
     return dc, float((p95 - p5) / dc)
+
+
+def pulse_quality(ir: np.ndarray, fs: float) -> dict:
+    """Gürültüden bağımsız nabız sinyali ölçütleri.
+
+    periodicity: vuruş periyodundaki otokorelasyon tepesi. Periyodik s + gürültü n için ≈ var(s)/(var(s)+var(n)),
+    yalnızca gürültüde ≈ 0.1–0.2. pulse_pi = PI·√periodicity, PI'nin nabız bileşenine düşen kısmı; ham PI gürültüyle
+    şişer (gürültü de yüzdelik aralığa girer), pulse_pi şişmez.
+    """
+    dc, pi = perfusion_index(ir, fs)
+    out = {"dc": dc, "pi": pi, "periodicity": 0.0, "pulse_pi": 0.0}
+    if pi == 0.0:
+        return out
+    x = -bandpass(ir - dc, fs, *PULSE_BAND)
+    _, peak = _dominant_period_acf(x, fs, 1 / HR_BAND[1], 1 / HR_BAND[0], SUBHARMONIC_RATIO)
+    out.update(periodicity=peak, pulse_pi=pi * float(np.sqrt(peak)))
+    return out
 
 
 def _dominant_period_acf(x: np.ndarray, fs: float, min_period: float, max_period: float,

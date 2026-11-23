@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "pipeline_version": "0.1.0",
+  "pipeline_version": "0.3.0",
   "session_id": null,
   "subject_code": null,
   "source": "simulator",
@@ -19,7 +19,9 @@
       "frames_missing_fraction": 0.0,
       "fraction_moving": 0.0,
       "ppg_dc_ir": 120022.0,
-      "perfusion_index": 0.0077,
+      "perfusion_index": 0.0104,
+      "pulse_periodicity": 0.91,
+      "pulse_perfusion_index": 0.0099,
       "audio_rms_dbfs": -31.3,
       "audio_clip_fraction": 0.0
     }

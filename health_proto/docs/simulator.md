@@ -39,6 +39,7 @@ aynı zamanlamayla üretir. B ve C donanımı beklemez.
 | Parmak yok | `--no-finger` | retry |
 | Çok kısa | `--duration 15` | retry |
 | Zayıf ve gürültülü nabız sinyali | `--perfusion 0.004 --ppg-noise 200` | ok veya retry (`weak_signal`); değer verilirse doğru olmalı |
+| Parmak temasta ama nabız yok | `--perfusion 0 --ppg-noise 400` | retry (`weak_signal`) |
 
 `--perfusion` (varsayılan 0.012) ve `--ppg-noise` (varsayılan 40) Hafta 4'te eklendi; varsayılanlarla akış
 bayt bayt eskisiyle aynıdır.

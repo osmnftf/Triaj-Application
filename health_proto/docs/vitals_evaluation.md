@@ -1,6 +1,6 @@
 # Nabız ve solunum çıkarımı — sentetik doğruluk raporu
 
-Üreten: `python analysis/evaluate.py --seeds 2 --out docs/vitals_evaluation.md` · hat sürümü `0.2.0` · Sahibi: **A**
+Üreten: `python analysis/evaluate.py --seeds 2 --out docs/vitals_evaluation.md` · hat sürümü `0.3.0` · Sahibi: **A**
 
 Sentetik sinyal gerçek ölçüm değildir. Bu tablo hattın bilinen girdiyi geri bulduğunu gösterir;
 **gerçek sensördeki doğruluğu göstermez** (referans cihaz kıyası: `analysis/compare_reference.py`).
@@ -13,8 +13,9 @@ Hata yalnızca kalite kapısının değer verdiği (retry olmayan) oturumlarda h
 | temiz, 60 s | 108 | 108 / 0 / 0 | 0.00 | 0.0 | 0/108 | 0.03 | 0.3 | 0/108 | 0 |
 | kısa kayıt, 30 s | 108 | 108 / 0 / 0 | 0.32 | 0.5 | 0/108 | 0.07 | 0.5 | 0/108 | 0 |
 | gürültülü PPG (5×) | 108 | 108 / 0 / 0 | 0.00 | 0.1 | 0/108 | 0.03 | 0.3 | 0/108 | 0 |
-| zayıf perfüzyon (0.3×) | 108 | 66 / 0 / 42 | 0.00 | 0.0 | 0/66 | 0.00 | 0.1 | 0/66 | 0 |
+| zayıf perfüzyon (0.3×) | 108 | 108 / 0 / 0 | 0.00 | 0.0 | 0/108 | 0.00 | 0.1 | 0/108 | 0 |
 | zayıf perfüzyon + gürültü | 108 | 107 / 1 / 0 | 0.39 | 1.8 | 0/108 | 0.00 | 0.1 | 0/108 | 0 |
+| nabız yok, yalnız gürültü | 108 | 0 / 0 / 108 | — | — | — | — | — | — | 0 |
 
 OMH: ortalama mutlak hata. "Solunum yok": nabız verildi ama solunum hesaplanamadı (`respiration_unavailable`).
 

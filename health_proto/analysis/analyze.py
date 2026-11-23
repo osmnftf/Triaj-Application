@@ -25,7 +25,7 @@ from analysis import dsp  # noqa: E402
 from analysis.session_data import SessionData, load_session, load_stream  # noqa: E402
 
 SCHEMA_VERSION = "1.0"
-PIPELINE_VERSION = "0.2.0"
+PIPELINE_VERSION = "0.3.0"
 SCHEMA_PATH = Path(__file__).parent / "schema" / "analysis_result.schema.json"
 DISCLAIMER = "Araştırma prototipi; tıbbi cihaz değildir ve teşhis koymaz. Değerler referans cihazla doğrulanmamıştır."
 RETRY_MESSAGE = "Ölçüm kalitesi yetersiz; lütfen hareketsiz durup tekrar ölçün."
@@ -33,7 +33,8 @@ RETRY_MESSAGE = "Ölçüm kalitesi yetersiz; lütfen hareketsiz durup tekrar öl
 # Kalite kapısı eşikleri (sentetik veriyle seçildi; gerçek sensörle ayarlanacak)
 MIN_PPG_S = 20.0           # analiz penceresi alt sınırı
 FINGER_DC_MIN = 50_000     # MAX30102 IR DC; altı = parmak yok (SparkFun örneklerindeki eşik)
-PI_MIN = 0.002             # perfüzyon indeksi alt sınırı
+PI_MIN = 0.002             # nabız bileşeninin perfüzyon indeksi (pulse_pi) alt sınırı
+PERIODICITY_MIN = 0.3      # vuruş periyodunda otokorelasyon; yalnızca gürültü ≈ 0.1–0.2
 MOVING_DEGRADED = 0.10     # hareketli pencere oranı üstü → degraded
 AUDIO_SILENT_DBFS = -65.0
 AUDIO_CLIP_MAX = 0.01
@@ -99,17 +100,20 @@ def analyze(data: SessionData) -> dict:
     ir, red = data.ppg_ir[a:b], data.ppg_red[a:b]
 
     # --- Retry kuralları ---------------------------------------------------
-    dc, pi = dsp.perfusion_index(ir, data.ppg_fs) if len(ir) else (0.0, 0.0)
+    pq = dsp.pulse_quality(ir, data.ppg_fs) if len(ir) else {"dc": 0.0, "pi": 0.0, "periodicity": 0.0, "pulse_pi": 0.0}
+    dc = pq["dc"]
     metrics["ppg_dc_ir"] = _r(dc, 1)
-    metrics["perfusion_index"] = _r(pi)
+    metrics["perfusion_index"] = _r(pq["pi"])
+    metrics["pulse_periodicity"] = _r(pq["periodicity"], 3)
+    metrics["pulse_perfusion_index"] = _r(pq["pulse_pi"])
     if data.duration_s < MIN_PPG_S:
         reasons.add("too_short", "ppg", "retry", f"Ölçüm en az {MIN_PPG_S:.0f} saniye sürmeli.")
     elif win_dur < MIN_PPG_S:
         reasons.add("motion", "imu", "retry", "Hareket nedeniyle yeterince uzun hareketsiz bölüm yok.")
     if len(ir) and dc < FINGER_DC_MIN:
         reasons.add("no_finger", "ppg", "retry", "Parmak sensörde algılanmadı.")
-    elif len(ir) and pi < PI_MIN:
-        reasons.add("weak_signal", "ppg", "retry", "Nabız sinyali çok zayıf.")
+    elif len(ir) and (pq["pulse_pi"] < PI_MIN or pq["periodicity"] < PERIODICITY_MIN):
+        reasons.add("weak_signal", "ppg", "retry", "Nabız sinyali çok zayıf veya gürültü içinde kayboluyor.")
 
     # --- Vitaller ------------------------------------------------------------
     hr = spo2 = resp = None
