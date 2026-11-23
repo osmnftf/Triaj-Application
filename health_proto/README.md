@@ -3,10 +3,10 @@
 Evde ön tarama ve doktora yönlendirme **araştırma prototipi**. Tıbbi cihaz değildir, teşhis koymaz.
 Proje kuralları: [`../CLAUDE.md`](../CLAUDE.md).
 
-Hafta 1-4 — A şeridi: firmware, sensör testleri, seri çerçeve sözleşmesi, veri toplayıcı, onam formu,
+Hafta 1-5 — A şeridi: firmware, sensör testleri, seri çerçeve sözleşmesi, veri toplayıcı, onam formu,
 ölçüm protokolü (H1); sensör simülatörü, cihaz geçidi ve simülatörle ilk oturum kaydı (H2); cihaz geçidinin
 gRPC çıkışı ve analiz sonuç şablonu v1.0 (H3); nabız ve solunum çıkarımının değerlendirmesi ve düzeltmeleri,
-referans kıyas aracı (H4). Plan: [`../ROADMAP.md`](../ROADMAP.md).
+referans kıyas aracı (H4); gürültüden bağımsız kalite kapısı (H5). Plan: [`../ROADMAP.md`](../ROADMAP.md).
 
 ```
 firmware/health_node/health_node.ino  ESP32-S3 firmware (DONANIMDA DENENMEDİ)
@@ -63,7 +63,7 @@ python analysis/compare_reference.py --db data/health.db --out data/reference_ta
 ```
 
 Senaryolar: `--motion burst|constant`, `--no-finger`, `--spo2 92`, `--duration 15` (çok kısa), `--seed N`,
-`--perfusion 0.004 --ppg-noise 200` (zayıf ve gürültülü nabız sinyali).
+`--perfusion 0.004 --ppg-noise 200` (zayıf ve gürültülü nabız sinyali), `--perfusion 0 --ppg-noise 400` (nabız yok).
 Kayıtlı bir oturumu tekrar oynatmak için: `python simulator/simulator.py --replay 1 --tcp 7000 --loop`.
 Bekleme olmadan dosyaya yazmak için: `--out data/sim.bin`. Ayrıntı: [`docs/simulator.md`](docs/simulator.md).
 
@@ -104,8 +104,8 @@ I2S BCLK=4, WS=5, SD=6; radar RX=18, TX=17. Denemeleri [`docs/hardware_log.md`](
 | Firmware ve sensör test sketch'leri | ESP32-S3 için **derleniyor** (esp32 2.0.17); **donanımda denenmedi** |
 | Onam formu, ölçüm protokolü | taslak; ekip onayı bekliyor |
 | İlk oturum kaydı | **simülatörle** yapıldı (2026-11-03: sentetik 80 bpm / 16 nefes/dk → analiz 80 bpm / 16 nefes/dk); gerçek kartla kayıt donanım gelince |
-| Analiz hattı ve kalite kapısı (ilk sürüm) | pytest geçiyor; eşikler **yalnızca sentetik veriyle** seçildi |
+| Analiz hattı ve kalite kapısı (hat 0.3.0) | pytest geçiyor; zayıf sinyal kararı gürültüden bağımsız (`pulse_perfusion_index`, `pulse_periodicity`); nabızsız gürültüde artık uydurma nabız yok. Eşikler **yalnızca sentetik veriyle** seçildi |
 | Analiz sonuç şablonu v1.0 | A tarafında donduruldu, sözleşme testi var; C ve B onayı bekleniyor |
-| Nabız ve solunum çıkarımı (hat 0.2.0) | **sentetik** ızgarada (540 oturum, 5 koşul) hata < 3 bpm / 2 nefes/dk: [`docs/vitals_evaluation.md`](docs/vitals_evaluation.md). Gerçek sensörde **denenmedi** |
+| Nabız ve solunum çıkarımı (hat 0.3.0) | **sentetik** ızgarada (648 oturum, 6 koşul) hata < 3 bpm / 2 nefes/dk: [`docs/vitals_evaluation.md`](docs/vitals_evaluation.md). Gerçek sensörde **denenmedi** |
 | Referans cihaz kıyas tablosu | araç hazır ve testli; **gerçek oturum yok**, tablo boş — kart gelince doldurulacak |
-| Kalite kapısının gerçek veriyle ayarı, ilk gerçek oturumlar | Hafta 5 (donanıma bağlı) |
+| Kalite kapısının gerçek veriyle ayarı, ilk gerçek oturumlar | **bloklu: kart yok** (H5 kartı). Kart gelince: sensör sketch'leri → `link_check` → protokolle oturumlar → `compare_reference.py` |

@@ -110,3 +110,19 @@ düşüyor. Şimdilik değiştirilmedi; verilen değerler bu koşulda doğru (ha
 `analysis/compare_reference.py` referansı olan oturumları analiz edip ölçüt başına yanlılık/OMH tablosu
 üretir. Kart henüz yok; araç yalnızca sentetik oturumlarla denendi ve o satırları "doğruluk kanıtı değil"
 diye işaretler. Oturum satırları ölçüm verisidir, `data/` altında kalır; rapora yalnızca özet girer.
+
+## 2026-11-23 · A · Kalite kapısı nabız bileşeninin gücüne bakar, ham PI'ye değil
+H4 bulgusunun devamı. Parmak temasta ama nabız yokken (`--perfusion 0 --ppg-noise 400`) ham PI 0.0024 ile
+eşiği geçiyordu ve eski hat 12 denemenin 12'sinde `degraded` + 70–88 bpm **uydurulmuş nabız** veriyordu.
+Yeni ölçütler: `pulse_periodicity` (vuruş periyodunda otokorelasyon ≈ sinyal/(sinyal+gürültü); yalnızca
+gürültüde 0.1–0.2) ve `pulse_perfusion_index` = PI·√periyodiklik. `weak_signal`: pulse PI < 0.002 veya
+periyodiklik < 0.3. Aynı zayıf nabız artık temiz ve gürültülü kayıtta aynı pulse PI'yi verir (±%15).
+PI bandı 0.7–3.5 Hz'den 0.7–8 Hz'e genişledi: dar bant yüksek nabızda dalga harmoniklerini kesip PI'yi
+180 bpm'de 55 bpm'dekinin ~%55'ine düşürüyordu (şimdi ~%75). Alt kenar 0.7 Hz kaldı ki hızlı solunum
+(≤ 0.6 Hz) PI'ye karışmasın. Kod ve şema değişmedi (`metrics` açık sözlük), `pipeline_version` 0.3.0.
+Eşikler yine **yalnızca sentetik veriyle** seçildi; ilk gerçek oturumlarda ayarlanacak.
+
+## 2026-11-23 · A · İlk gerçek oturumlar ertelendi: kart yok
+Hafta 5'in ikinci maddesi donanım gerektiriyor; ESP32-S3 ve sensörler henüz elde değil, `hardware_log.md`'de
+derlemeden başka deneme yok. Kalite kapısı ve referans kıyas aracı gerçek veriyi bekliyor; kart gelince sıra:
+sensör test sketch'leri → `link_check` → protokole göre ilk oturumlar → `compare_reference.py`.
