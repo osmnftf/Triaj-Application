@@ -152,4 +152,4 @@ referans kıyas verisiyle birlikte toplanmalı. C'nin sınıflandırıcısı bu 
 14 Kasım'dan beri aynı ve hâlâ derlenmiyor (`@grpc/proto-loader`: `duplicate name 'StreamResponse'`);
 sunucu bu dosyayı yüklediği için başlamaz. Sunucu mesajları yalnızca log'a basıyor, DB'ye yazmıyor;
 `Olcum` tablosu ham PPG değil bpm/spo2 sütunları taşıyor. Geçit değişmedi; bulgular
-`docs/sensor_proto_review.md`'de duruyor, B'ye Trello'dan tekrar bildirildi. Veri hattı kapısı açık.
+`docs/sensor_proto_review.md`'de duruyor, A'nın H6 Trello kartına yazıldı. Veri hattı kapısı açık.
