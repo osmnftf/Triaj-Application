@@ -3,10 +3,11 @@
 Evde ön tarama ve doktora yönlendirme **araştırma prototipi**. Tıbbi cihaz değildir, teşhis koymaz.
 Proje kuralları: [`../CLAUDE.md`](../CLAUDE.md).
 
-Hafta 1-5 — A şeridi: firmware, sensör testleri, seri çerçeve sözleşmesi, veri toplayıcı, onam formu,
+Hafta 1-6 — A şeridi: firmware, sensör testleri, seri çerçeve sözleşmesi, veri toplayıcı, onam formu,
 ölçüm protokolü (H1); sensör simülatörü, cihaz geçidi ve simülatörle ilk oturum kaydı (H2); cihaz geçidinin
 gRPC çıkışı ve analiz sonuç şablonu v1.0 (H3); nabız ve solunum çıkarımının değerlendirmesi ve düzeltmeleri,
-referans kıyas aracı (H4); gürültüden bağımsız kalite kapısı (H5). Plan: [`../ROADMAP.md`](../ROADMAP.md).
+referans kıyas aracı (H4); gürültüden bağımsız kalite kapısı (H5); sentetik katılımcı kohortu ve ML
+özellik hattı (H6). Plan: [`../ROADMAP.md`](../ROADMAP.md).
 
 ```
 firmware/health_node/health_node.ino  ESP32-S3 firmware (DONANIMDA DENENMEDİ)
@@ -18,9 +19,11 @@ pc/reference.py                       referans cihaz ölçümü ekleme
 pc/link_check.py                      kaydetmeden bağlantı/sensör kontrolü (oturum öncesi)
 pc/app.py                             Streamlit prototip arayüz (geçici; asıl arayüz C'nin Vue.js'i)
 simulator/                            sentetik oturum + kayıtlı oturumu tekrar oynatma (TCP/seri/dosya)
+simulator/make_sessions.py            sentetik katılımcı kohortu: protokol oturumları (R/M/F + zayıf temas) → DB
 analysis/                             ham oturum → kalite kapısı → analiz sonuç şablonu (JSON Schema)
 analysis/evaluate.py                  nabız/solunum çıkarımının sentetik ızgarada doğruluk raporu
 analysis/compare_reference.py         analiz tahmini ↔ referans cihaz kıyas tablosu
+analysis/features.py                  ML için pencere bazlı özellikler (CSV) + katılımcıya göre ayırma
 device_gateway/                       Node.js cihaz geçidi: seri/TCP → mesaj → gRPC (SensorService) veya JSONL
 docs/                                 sözleşme, onam formu, ölçüm protokolü, karar notları, donanım kaydı
 tests/                                pytest
@@ -62,6 +65,12 @@ python analysis/evaluate.py --out docs/vitals_evaluation.md
 python analysis/compare_reference.py --db data/health.db --out data/reference_table.md   # çıktı depoya konmaz
 ```
 
+```bash
+# 5. ML veri seti: sentetik kohort (S910–S921, ≈40 s) → pencere özellikleri (CSV data/ altında kalır)
+python simulator/make_sessions.py --subjects 12 --db data/health.db --no-audio
+python analysis/features.py --db data/health.db --source synthetic --out data/features.csv
+```
+
 Senaryolar: `--motion burst|constant`, `--no-finger`, `--spo2 92`, `--duration 15` (çok kısa), `--seed N`,
 `--perfusion 0.004 --ppg-noise 200` (zayıf ve gürültülü nabız sinyali), `--perfusion 0 --ppg-noise 400` (nabız yok).
 Kayıtlı bir oturumu tekrar oynatmak için: `python simulator/simulator.py --replay 1 --tcp 7000 --loop`.
@@ -93,6 +102,7 @@ I2S BCLK=4, WS=5, SD=6; radar RX=18, TX=17. Denemeleri [`docs/hardware_log.md`](
 - Geçit mesajları (`sensor.proto` için öneri, B karar verir): [`docs/gateway_messages.md`](docs/gateway_messages.md)
 - B'nin `sensor.proto` dosyasının incelemesi ve karşı öneri: [`docs/sensor_proto_review.md`](docs/sensor_proto_review.md)
 - Analiz sonuç şablonu (v1.0 sabitleme adayı; C ve B onayı bekleniyor): [`docs/analysis_result.md`](docs/analysis_result.md)
+- ML özellik sözlüğü ve etiketleme (v1.0): [`docs/ml_features.md`](docs/ml_features.md)
 
 ## Durum
 
@@ -107,5 +117,8 @@ I2S BCLK=4, WS=5, SD=6; radar RX=18, TX=17. Denemeleri [`docs/hardware_log.md`](
 | Analiz hattı ve kalite kapısı (hat 0.3.0) | pytest geçiyor; zayıf sinyal kararı gürültüden bağımsız (`pulse_perfusion_index`, `pulse_periodicity`); nabızsız gürültüde artık uydurma nabız yok. Eşikler **yalnızca sentetik veriyle** seçildi |
 | Analiz sonuç şablonu v1.0 | A tarafında donduruldu, sözleşme testi var; C ve B onayı bekleniyor |
 | Nabız ve solunum çıkarımı (hat 0.3.0) | **sentetik** ızgarada (648 oturum, 6 koşul) hata < 3 bpm / 2 nefes/dk: [`docs/vitals_evaluation.md`](docs/vitals_evaluation.md). Gerçek sensörde **denenmedi** |
+| Sentetik kohort (`make_sessions.py`) | pytest geçiyor; 12 sanal katılımcı × 5 oturum ≈ 40 s. Kodlar S900–S999, `source=synthetic`, referans değerleri "gerçek cihaz değil" diye işaretli |
+| ML özellikleri v1.0 (`features.py`) | pytest geçiyor; 20 s pencere, 17 özellik, etiket `task=` notundan, katılımcıya göre ayırma. Sentetik kohortta görevleri ayırıyor ama kural kapısı da ayırıyor — ML katkısı **gerçek veri** gerektirir: [`docs/ml_features.md`](docs/ml_features.md) |
+| Cihaz geçidi ↔ B'nin gRPC sunucusu | 2026-12-07 kontrol: B'nin `sensor.proto`'su hâlâ derlenmiyor (`duplicate name 'StreamResponse'`), `services/grpc/server.js` yalnızca log basıyor, DB'ye yazmıyor — veri hattı kapısı **açık** |
 | Referans cihaz kıyas tablosu | araç hazır ve testli; **gerçek oturum yok**, tablo boş — kart gelince doldurulacak |
 | Kalite kapısının gerçek veriyle ayarı, ilk gerçek oturumlar | **bloklu: kart yok** (H5 kartı). Kart gelince: sensör sketch'leri → `link_check` → protokolle oturumlar → `compare_reference.py` |

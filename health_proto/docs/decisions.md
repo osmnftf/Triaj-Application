@@ -126,3 +126,30 @@ Eşikler yine **yalnızca sentetik veriyle** seçildi; ilk gerçek oturumlarda a
 Hafta 5'in ikinci maddesi donanım gerektiriyor; ESP32-S3 ve sensörler henüz elde değil, `hardware_log.md`'de
 derlemeden başka deneme yok. Kalite kapısı ve referans kıyas aracı gerçek veriyi bekliyor; kart gelince sıra:
 sensör test sketch'leri → `link_check` → protokole göre ilk oturumlar → `compare_reference.py`.
+
+## 2026-12-07 · A · Hafta 6'nın "daha çok oturum"u sentetik kohortla
+Kart hâlâ yok. Gerçek oturum yerine `simulator/make_sessions.py` protokoldeki oturumları (R ×2, M, F) ve
+yalnızca sentetik bir "zayıf temas" oturumunu sanal katılımcılar için DB'ye yazar. Her katılımcının kendi
+fizyolojisi ve sensör gürültüsü var ki katılımcıya göre ayırma anlamlı olsun. Kodlar protokolde ekip/sentetik
+için ayrılan S900–S999 aralığına zorlanır, `source=synthetic`; R oturumlarına eklenen referans değerleri
+cihaz adında "gerçek cihaz değil" taşır. Gerçek veri yerine geçmez; ML sonucu olarak raporlanmaz.
+
+## 2026-12-07 · A · ML satırı 20 s pencere, etiket oturum notundan
+Oturum başına tek satır 12 katılımcıda 60 örnek verirdi; 20 s/10 s kaydırmalı pencere 408 verir. 20 s kalite
+kapısının analiz alt sınırı; solunum (30 s ister) bu yüzden özelliklerde yok. Etiket notlardaki `task=`
+alanından (26 Ekim kararı: notlar `anahtar=değer`), pencere düzeyinde elle etiket yok; M oturumundaki
+hareketsiz pencereler gürültülü etiket olarak kalır. Özellikler kapının kararını değil ham ölçütlerini
+taşır. Pencereler aynı oturumdan geldiği için ayırma `split_by_subject` ile katılımcıya göre.
+
+## 2026-12-07 · A · Bulgu: sentetik veride ML kurala bir şey katamaz
+Aynı kohortta kural tabanlı kapı 60 oturumun hepsinde görevle uyuştu. Sentetik bozulmalar kuralların
+varsayımlarıyla (DC düşer, IMU oynar, periyodiklik kaybolur) üretildiği için beklenen sonuç. ML'in katkısı
+(kuralın kaçırdığı veya yanlış reddettiği oturumlar) ancak gerçek oturumlarla ölçülebilir; Hafta 7'nin
+referans kıyas verisiyle birlikte toplanmalı. C'nin sınıflandırıcısı bu CSV biçimini kullanabilir.
+
+## 2026-12-07 · A · B'nin gRPC sunucusu kontrol edildi; geçit hâlâ öneri proto'sunda
+`b/week1-sensor-proto` 5 Aralık'ta `services/grpc/server.js` ve `db/schema.sql` aldı. `proto/sensor.proto`
+14 Kasım'dan beri aynı ve hâlâ derlenmiyor (`@grpc/proto-loader`: `duplicate name 'StreamResponse'`);
+sunucu bu dosyayı yüklediği için başlamaz. Sunucu mesajları yalnızca log'a basıyor, DB'ye yazmıyor;
+`Olcum` tablosu ham PPG değil bpm/spo2 sütunları taşıyor. Geçit değişmedi; bulgular
+`docs/sensor_proto_review.md`'de duruyor, B'ye Trello'dan tekrar bildirildi. Veri hattı kapısı açık.
