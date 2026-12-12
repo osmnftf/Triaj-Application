@@ -2,67 +2,47 @@ syntax = "proto3";
 
 package iot.sensors;
 
-import "google/protobuf/timestamp.proto";
-
+// Bileşen A'nın seri -> gRPC cihaz geçidinden gelen sensör paketi.
+// A ile alan adları/değişiklikleri karşılıklı onaylanmadan değiştirilmemelidir.
 message SensorData {
-  string device_id = 1;                    
-  google.protobuf.Timestamp timestamp = 2;   
-
- 
+  string subject_code = 1;       // Anonim katılımcı kodu, ör. S001
+  string session_id = 2;         // UUID
+  int64 timestamp_ms = 3;        // Unix epoch milisaniye
   oneof payload {
-    HeartRate heart_rate = 3;
-    AudioData audio = 4;
-    Temperature temperature = 5;
-    MotionData motion = 6;
+    HeartRate heart_rate = 4;
+    AudioLevel audio = 5;
+    Temperature temperature = 6;
+    Motion motion = 7;
   }
 }
 
-
 message HeartRate {
-  int32 bpm = 1;                           
-  float spo2 = 2;                          
+  double bpm = 1;
+  double spo2 = 2;
+}
 
-
-message AudioData {
-  float decibel = 1;                       
-  bytes raw_pcm_data = 2;                  
-  int32 sample_rate = 3;                   
-
+message AudioLevel {
+  double rms = 1;
+  int32 sample_rate = 2;
+}
 
 message Temperature {
-  float celsius = 1;                       
+  double celsius = 1;
 }
 
-
-message MotionData {
-  
-  float accel_x = 1;
-  float accel_y = 2;
-  float accel_z = 3;
-  
-
-  float gyro_x = 4;
-  float gyro_y = 5;
-  float gyro_z = 6;
-  
-  bool motion_detected = 7;                
+message Motion {
+  double ax = 1;
+  double ay = 2;
+  double az = 3;
 }
 
-service SensorService {
-  rpc StreamSensorData(stream SensorData)
-      returns (StreamResponse);
-}
-
-message StreamResponse {
+message StoreReply {
   bool success = 1;
-  string message = 2;
-}
-message StreamResponse {
-  bool success = 1;
-  string message = 2;
+  string measurement_id = 2;
+  string message = 3;
 }
 
-service SensorService {
-  rpc StreamSensorData(stream SensorData)
-      returns (StreamResponse);
+service SensorIngest {
+  rpc StoreMeasurement(SensorData) returns (StoreReply);
 }
+
