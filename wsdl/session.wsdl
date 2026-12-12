@@ -1,164 +1,52 @@
-
 <?xml version="1.0" encoding="UTF-8"?>
-
-<definitions
-    name="SessionService"
-    targetNamespace="http://iot.health/session"
-    xmlns="http://schemas.xmlsoap.org/wsdl/"
-    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-    xmlns:tns="http://iot.health/session">
-
-    <types>
-        <xsd:schema
-            targetNamespace="http://iot.health/session"
-            elementFormDefault="qualified">
-
-            <xsd:element name="StartSessionRequest">
-                <xsd:complexType>
-                    <xsd:sequence>
-                        <xsd:element name="participantCode" type="xsd:string"/>
-                        <xsd:element name="deviceId" type="xsd:string"/>
-                        <xsd:element name="consentAccepted" type="xsd:boolean"/>
-                        <xsd:element name="consentTime" type="xsd:dateTime"/>
-                    </xsd:sequence>
-                </xsd:complexType>
-            </xsd:element>
-
-            <xsd:element name="StartSessionResponse">
-                <xsd:complexType>
-                    <xsd:sequence>
-                        <xsd:element name="sessionId" type="xsd:int"/>
-                        <xsd:element name="success" type="xsd:boolean"/>
-                        <xsd:element name="message" type="xsd:string"/>
-                    </xsd:sequence>
-                </xsd:complexType>
-            </xsd:element>
-
-            <xsd:element name="EndSessionRequest">
-                <xsd:complexType>
-                    <xsd:sequence>
-                        <xsd:element name="sessionId" type="xsd:int"/>
-                    </xsd:sequence>
-                </xsd:complexType>
-            </xsd:element>
-
-            <xsd:element name="EndSessionResponse">
-                <xsd:complexType>
-                    <xsd:sequence>
-                        <xsd:element name="success" type="xsd:boolean"/>
-                        <xsd:element name="message" type="xsd:string"/>
-                    </xsd:sequence>
-                </xsd:complexType>
-            </xsd:element>
-
-            <xsd:element name="GetSessionReportRequest">
-                <xsd:complexType>
-                    <xsd:sequence>
-                        <xsd:element name="sessionId" type="xsd:int"/>
-                    </xsd:sequence>
-                </xsd:complexType>
-            </xsd:element>
-
-            <xsd:element name="GetSessionReportResponse">
-                <xsd:complexType>
-                    <xsd:sequence>
-                        <xsd:element name="sessionId" type="xsd:int"/>
-                        <xsd:element name="analysisSummary" type="xsd:string"/>
-                        <xsd:element name="triageResult" type="xsd:string"/>
-                        <xsd:element name="reason" type="xsd:string"/>
-                        <xsd:element name="reportTime" type="xsd:dateTime"/>
-                    </xsd:sequence>
-                </xsd:complexType>
-            </xsd:element>
-
-        </xsd:schema>
-    </types>
-
-    <message name="StartSessionInput">
-        <part name="parameters" element="tns:StartSessionRequest"/>
-    </message>
-
-    <message name="StartSessionOutput">
-        <part name="parameters" element="tns:StartSessionResponse"/>
-    </message>
-
-    <message name="EndSessionInput">
-        <part name="parameters" element="tns:EndSessionRequest"/>
-    </message>
-
-    <message name="EndSessionOutput">
-        <part name="parameters" element="tns:EndSessionResponse"/>
-    </message>
-
-    <message name="GetSessionReportInput">
-        <part name="parameters" element="tns:GetSessionReportRequest"/>
-    </message>
-
-    <message name="GetSessionReportOutput">
-        <part name="parameters" element="tns:GetSessionReportResponse"/>
-    </message>
-
-    <portType name="SessionPortType">
-
-        <operation name="StartSession">
-            <input message="tns:StartSessionInput"/>
-            <output message="tns:StartSessionOutput"/>
-        </operation>
-
-        <operation name="EndSession">
-            <input message="tns:EndSessionInput"/>
-            <output message="tns:EndSessionOutput"/>
-        </operation>
-
-        <operation name="GetSessionReport">
-            <input message="tns:GetSessionReportInput"/>
-            <output message="tns:GetSessionReportOutput"/>
-        </operation>
-
-    </portType>
-
-    <binding name="SessionSoapBinding" type="tns:SessionPortType">
-        <soap:binding
-            style="document"
-            transport="http://schemas.xmlsoap.org/soap/http"/>
-
-        <operation name="StartSession">
-            <soap:operation soapAction="StartSession"/>
-            <input>
-                <soap:body use="literal"/>
-            </input>
-            <output>
-                <soap:body use="literal"/>
-            </output>
-        </operation>
-
-        <operation name="EndSession">
-            <soap:operation soapAction="EndSession"/>
-            <input>
-                <soap:body use="literal"/>
-            </input>
-            <output>
-                <soap:body use="literal"/>
-            </output>
-        </operation>
-
-        <operation name="GetSessionReport">
-            <soap:operation soapAction="GetSessionReport"/>
-            <input>
-                <soap:body use="literal"/>
-            </input>
-            <output>
-                <soap:body use="literal"/>
-            </output>
-        </operation>
-
-    </binding>
-
-    <service name="SessionService">
-        <port name="SessionSoapPort" binding="tns:SessionSoapBinding">
-            <soap:address location="http://localhost:3000/session"/>
-        </port>
-    </service>
-
+<definitions name="SessionService"
+ targetNamespace="http://example.org/health/session"
+ xmlns="http://schemas.xmlsoap.org/wsdl/"
+ xmlns:tns="http://example.org/health/session"
+ xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+ xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+ <types>
+  <xsd:schema targetNamespace="http://example.org/health/session">
+   <xsd:element name="StartSessionRequest">
+    <xsd:complexType><xsd:sequence>
+     <xsd:element name="subjectCode" type="xsd:string"/>
+     <xsd:element name="consentGiven" type="xsd:boolean"/>
+     <xsd:element name="deviceCode" type="xsd:string"/>
+    </xsd:sequence></xsd:complexType>
+   </xsd:element>
+   <xsd:element name="StartSessionResponse">
+    <xsd:complexType><xsd:sequence>
+     <xsd:element name="sessionId" type="xsd:string"/>
+     <xsd:element name="status" type="xsd:string"/>
+    </xsd:sequence></xsd:complexType>
+   </xsd:element>
+   <xsd:element name="GetSessionRequest">
+    <xsd:complexType><xsd:sequence><xsd:element name="sessionId" type="xsd:string"/></xsd:sequence></xsd:complexType>
+   </xsd:element>
+   <xsd:element name="GetSessionResponse">
+    <xsd:complexType><xsd:sequence>
+     <xsd:element name="sessionId" type="xsd:string"/>
+     <xsd:element name="subjectCode" type="xsd:string"/>
+     <xsd:element name="status" type="xsd:string"/>
+     <xsd:element name="startedAt" type="xsd:string"/>
+    </xsd:sequence></xsd:complexType>
+   </xsd:element>
+  </xsd:schema>
+ </types>
+ <message name="StartSessionInput"><part name="parameters" element="tns:StartSessionRequest"/></message>
+ <message name="StartSessionOutput"><part name="parameters" element="tns:StartSessionResponse"/></message>
+ <message name="GetSessionInput"><part name="parameters" element="tns:GetSessionRequest"/></message>
+ <message name="GetSessionOutput"><part name="parameters" element="tns:GetSessionResponse"/></message>
+ <portType name="SessionPortType">
+  <operation name="StartSession"><input message="tns:StartSessionInput"/><output message="tns:StartSessionOutput"/></operation>
+  <operation name="GetSession"><input message="tns:GetSessionInput"/><output message="tns:GetSessionOutput"/></operation>
+ </portType>
+ <binding name="SessionBinding" type="tns:SessionPortType">
+  <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+  <operation name="StartSession"><soap:operation soapAction="StartSession"/><input><soap:body use="literal"/></input><output><soap:body use="literal"/></output></operation>
+  <operation name="GetSession"><soap:operation soapAction="GetSession"/><input><soap:body use="literal"/></input><output><soap:body use="literal"/></output></operation>
+ </binding>
+ <service name="SessionService"><port name="SessionPort" binding="tns:SessionBinding">
+  <soap:address location="http://localhost:8001/session"/>
+ </port></service>
 </definitions>
