@@ -1,126 +1,84 @@
-CREATE TABLE Katilimci (
-    katilimci_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    anonim_kod VARCHAR(50) NOT NULL UNIQUE
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE IF NOT EXISTS participant (
+  id BIGSERIAL PRIMARY KEY,
+  subject_code VARCHAR(32) NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE TABLE Cihaz (
-    cihaz_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    cihaz_kod VARCHAR(100) NOT NULL UNIQUE,
-    cihaz_adi VARCHAR(100) NOT NULL,
-    cihaz_model VARCHAR(100)
+
+CREATE TABLE IF NOT EXISTS device (
+  id BIGSERIAL PRIMARY KEY,
+  device_code VARCHAR(64) NOT NULL UNIQUE,
+  model VARCHAR(100),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE TABLE Oturum (
-    oturum_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    katilimci_id INTEGER NOT NULL,
-    cihaz_id INTEGER NOT NULL,
-    baslangic TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    bitis TIMESTAMPTZ,
 
-    CONSTRAINT fk_oturum_katilimci
-        FOREIGN KEY (katilimci_id)
-        REFERENCES Katilimci(katilimci_id),
-
-    CONSTRAINT fk_oturum_cihaz
-        FOREIGN KEY (cihaz_id)
-        REFERENCES Cihaz(cihaz_id),
-
-    CONSTRAINT chk_oturum_tarih
-        CHECK (bitis IS NULL OR bitis >= baslangic)
+CREATE TABLE IF NOT EXISTS consent (
+  id BIGSERIAL PRIMARY KEY,
+  participant_id BIGINT NOT NULL REFERENCES participant(id) ON DELETE RESTRICT,
+  consent_given BOOLEAN NOT NULL CHECK (consent_given = TRUE),
+  consented_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE TABLE Onay (
-    onay_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    oturum_id INTEGER NOT NULL UNIQUE,
-    onay_durum BOOLEAN NOT NULL,
-    onay_zamani TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT fk_onay_oturum
-        FOREIGN KEY (oturum_id)
-        REFERENCES Oturum(oturum_id)
+CREATE TABLE IF NOT EXISTS session (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  participant_id BIGINT NOT NULL REFERENCES participant(id) ON DELETE RESTRICT,
+  device_id BIGINT REFERENCES device(id) ON DELETE SET NULL,
+  consent_id BIGINT NOT NULL REFERENCES consent(id) ON DELETE RESTRICT,
+  status VARCHAR(20) NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active','completed','cancelled')),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ended_at TIMESTAMPTZ
 );
-CREATE TABLE Olcum (
-    olcum_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    oturum_id INTEGER NOT NULL,
 
-    nabiz REAL,
-    spo2 REAL,
-    sicaklik REAL,
-
-    accel_x REAL,
-    accel_y REAL,
-    accel_z REAL,
-
-    gyro_x REAL,
-    gyro_y REAL,
-    gyro_z REAL,
-
-    motion_detected BOOLEAN,
-
-    olcum_zaman TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT fk_olcum_oturum
-        FOREIGN KEY (oturum_id)
-        REFERENCES Oturum(oturum_id),
-
-    CONSTRAINT chk_nabiz
-        CHECK (nabiz IS NULL OR nabiz >= 0),
-
-    CONSTRAINT chk_spo2
-        CHECK (spo2 IS NULL OR (spo2 >= 0 AND spo2 <= 100))
+CREATE TABLE IF NOT EXISTS measurement (
+  id BIGSERIAL PRIMARY KEY,
+  session_id UUID NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+  measured_at TIMESTAMPTZ NOT NULL,
+  heart_rate_bpm NUMERIC(6,2) CHECK (heart_rate_bpm IS NULL OR heart_rate_bpm BETWEEN 20 AND 250),
+  spo2 NUMERIC(5,2) CHECK (spo2 IS NULL OR spo2 BETWEEN 50 AND 100),
+  temperature_c NUMERIC(5,2) CHECK (temperature_c IS NULL OR temperature_c BETWEEN 25 AND 45),
+  audio_rms NUMERIC(12,6),
+  motion_x NUMERIC(10,5),
+  motion_y NUMERIC(10,5),
+  motion_z NUMERIC(10,5)
 );
-CREATE TABLE Referans_Olcum (
-    referans_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    oturum_id INTEGER NOT NULL,
-    olcum_tur VARCHAR(50) NOT NULL,
-    referans_deger REAL NOT NULL,
-    olcum_zaman TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT fk_referans_oturum
-        FOREIGN KEY (oturum_id)
-        REFERENCES Oturum(oturum_id)
+CREATE TABLE IF NOT EXISTS reference_measurement (
+  id BIGSERIAL PRIMARY KEY,
+  session_id UUID NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+  measured_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reference_heart_rate NUMERIC(6,2),
+  reference_spo2 NUMERIC(5,2),
+  reference_temperature NUMERIC(5,2)
 );
-CREATE TABLE Ses_Kaydi (
-    ses_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    oturum_id INTEGER NOT NULL,
-    dosya_yol TEXT NOT NULL,
-    sample_rate INTEGER NOT NULL DEFAULT 16000,
-    kayit_zaman TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT fk_ses_oturum
-        FOREIGN KEY (oturum_id)
-        REFERENCES Oturum(oturum_id),
-
-    CONSTRAINT chk_sample_rate
-        CHECK (sample_rate > 0)
+CREATE TABLE IF NOT EXISTS audio_record (
+  id BIGSERIAL PRIMARY KEY,
+  session_id UUID NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+  storage_path TEXT NOT NULL,
+  duration_ms INTEGER CHECK (duration_ms IS NULL OR duration_ms >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE TABLE Analiz_Sonucu (
-    analiz_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    oturum_id INTEGER NOT NULL,
-    aciklama TEXT,
-    kalite_skoru REAL,
-    analiz_zaman TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT fk_analiz_oturum
-        FOREIGN KEY (oturum_id)
-        REFERENCES Oturum(oturum_id),
-
-    CONSTRAINT chk_kalite_skoru
-        CHECK (
-            kalite_skoru IS NULL OR
-            (kalite_skoru >= 0 AND kalite_skoru <= 100)
-        )
+CREATE TABLE IF NOT EXISTS analysis_result (
+  id BIGSERIAL PRIMARY KEY,
+  session_id UUID NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+  quality_score NUMERIC(5,2) CHECK (quality_score BETWEEN 0 AND 100),
+  quality_label VARCHAR(20) NOT NULL CHECK (quality_label IN ('good','poor','unknown')),
+  summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE TABLE Triyaj_Sonucu (
-    triyaj_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    analiz_id INTEGER NOT NULL UNIQUE,
-    sonuc VARCHAR(30) NOT NULL,
-    gerekce TEXT,
-    sonuc_zaman TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT fk_triyaj_analiz
-        FOREIGN KEY (analiz_id)
-        REFERENCES Analiz_Sonucu(analiz_id),
-
-    CONSTRAINT chk_triyaj_sonuc
-        CHECK (
-            sonuc IN ('normal', 'izle', 'doktora_basvurun')
-        )
+CREATE TABLE IF NOT EXISTS triage_result (
+  id BIGSERIAL PRIMARY KEY,
+  session_id UUID NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+  decision VARCHAR(30) NOT NULL CHECK (decision IN ('normal','monitor','seek_care','remeasure')),
+  reason TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE INDEX IF NOT EXISTS idx_measurement_session_time ON measurement(session_id, measured_at DESC);
+CREATE INDEX IF NOT EXISTS idx_session_participant_started ON session(participant_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triage_session_created ON triage_result(session_id, created_at DESC);
+
