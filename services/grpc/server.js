@@ -1,96 +1,50 @@
-
+require("dotenv").config();
 const grpc = require("@grpc/grpc-js");
 const protoLoader = require("@grpc/proto-loader");
 const path = require("path");
-const PROTO_PATH = path.join(
-    __dirname,
-    "../../proto/sensor.proto"
-);
-const packageDefinition = protoLoader.loadSync(
-    PROTO_PATH,
-    {
-        keepCase: true,
-        longs: String,
-        enums: String,
-        defaults: true,
-        oneofs: true
-    }
-);
-const proto = grpc.loadPackageDefinition(packageDefinition);
-function streamSensorData(call, callback) {
+const db = require("../db");
 
-    console.log("Sensör veri akışı başladı.");
+const protoPath = path.join(__dirname, "../../proto/sensor.proto");
+const definition = protoLoader.loadSync(protoPath, {
+  keepCase: true, longs: String, enums: String, defaults: true, oneofs: true
+});
+const proto = grpc.loadPackageDefinition(definition).iot.sensors;
 
-    let messageCount = 0;
-
-    call.on("data", (sensorData) => {
-
-        messageCount++;
-
-        console.log("Yeni sensör verisi:");
-        console.log(sensorData);
-        if (!sensorData.device_id) {
-            console.log("Uyarı: Cihaz kimliği eksik.");
-            return;
-        }
-        console.log("Cihaz:", sensorData.device_id);
-
-        if (sensorData.heart_rate) {
-            console.log("Nabız:", sensorData.heart_rate.bpm);
-        }
-
-        if (sensorData.audio) {
-            console.log("Ses verisi alındı.");
-        }
-
-        if (sensorData.temperature) {
-            console.log(
-                "Sıcaklık:",
-                sensorData.temperature.celsius
-            );
-        }
-
-        if (sensorData.motion) {
-            console.log(
-                "Hareket:",
-                sensorData.motion.motion_detected
-            );
-        }
-    });
-
-    call.on("end", () => {
-
-        console.log("Veri akışı tamamlandı.");
-
-        callback(null, {
-            success: true,
-            message: messageCount + " sensör mesajı alındı."
-        });
-    });
-
-    call.on("error", (error) => {
-        console.error("gRPC hatası:", error.message);
-    });
+async function storeMeasurement(call, callback) {
+  const d = call.request;
+  try {
+    if (!d.session_id || !d.timestamp_ms) throw new Error("session_id ve timestamp_ms zorunludur");
+    const p = d.payload;
+    const values = {
+      heart_rate_bpm: p === "heart_rate" ? d.heart_rate.bpm : null,
+      spo2: p === "heart_rate" ? d.heart_rate.spo2 : null,
+      temperature_c: p === "temperature" ? d.temperature.celsius : null,
+      audio_rms: p === "audio" ? d.audio.rms : null,
+      motion_x: p === "motion" ? d.motion.ax : null,
+      motion_y: p === "motion" ? d.motion.ay : null,
+      motion_z: p === "motion" ? d.motion.az : null
+    };
+    const result = await db.query(
+      `INSERT INTO measurement
+       (session_id, measured_at, heart_rate_bpm, spo2, temperature_c, audio_rms, motion_x, motion_y, motion_z)
+       VALUES ($1,to_timestamp($2 / 1000.0),$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [d.session_id, Number(d.timestamp_ms), values.heart_rate_bpm, values.spo2,
+       values.temperature_c, values.audio_rms, values.motion_x, values.motion_y, values.motion_z]
+    );
+    callback(null, { success: true, measurement_id: String(result.rows[0].id), message: "Veri PostgreSQL'e yazıldı" });
+  } catch (err) {
+    callback(null, { success: false, measurement_id: "", message: err.message });
+  }
 }
 
-const server = new grpc.Server();
-
-server.addService(
-    proto.iot.sensors.SensorService.service,
-    {
-        streamSensorData: streamSensorData
-    }
-);
-server.bindAsync(
-    "0.0.0.0:50051",
-    grpc.ServerCredentials.createInsecure(),
-    (error, port) => {
-
-        if (error) {
-            console.error("Sunucu başlatılamadı:", error);
-            return;
-        }
-
-        console.log("gRPC sunucusu çalışıyor. Port:", port);
-    }
-);
+function main() {
+  const server = new grpc.Server();
+  server.addService(proto.SensorIngest.service, { StoreMeasurement: storeMeasurement });
+  const address = process.env.GRPC_HOST || "0.0.0.0:50051";
+  server.bindAsync(address, grpc.ServerCredentials.createInsecure(), (err, port) => {
+    if (err) throw err;
+    console.log(`gRPC SensorIngest ${address} üzerinde çalışıyor (port ${port})`);
+    server.start();
+  });
+}
+main();
