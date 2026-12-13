@@ -153,3 +153,24 @@ referans kıyas verisiyle birlikte toplanmalı. C'nin sınıflandırıcısı bu 
 sunucu bu dosyayı yüklediği için başlamaz. Sunucu mesajları yalnızca log'a basıyor, DB'ye yazmıyor;
 `Olcum` tablosu ham PPG değil bpm/spo2 sütunları taşıyor. Geçit değişmedi; bulgular
 `docs/sensor_proto_review.md`'de duruyor, A'nın H6 Trello kartına yazıldı. Veri hattı kapısı açık.
+
+## 2026-12-13 · A · Geçit B'nin proto'suna ikinci çıkışla bağlandı (`--ingest`)
+B 12 Aralık'ta `sensor.proto`'yu yeniden yazdı. Dosya artık derleniyor ama `SensorIngest.StoreMeasurement`
+tek çağrılı (unary) ve yalnızca türetilmiş değer taşıyor (bpm, spo2, rms, °C, ivme). Ham PPG taşımıyor.
+Sözleşmenin sahibi B olduğu için proto'ya dokunulmadı. Geçit ikinci bir çıkış aldı: `--ingest` her 1 s'de
+hareket, sıcaklık ve ses RMS'i yollar. Nabız ve SpO2 analizden sonra `tools/store_analysis.js` ile yazılır
+(`retry` ise hiçbir şey yazılmaz). A'nın ham akış önerisi (`--grpc`) analiz servisi için kalıyor.
+Testler B'nin proto'sunun kopyasıyla (`proto/sensor_b.proto`, @45d5255) çalışıyor. B'nin dalı main'e
+girince kopya silinir.
+
+## 2026-12-13 · A · Entegrasyon testi geçici PostgreSQL ile yapıldı; veri hattı kapısı simülatörle geçti
+Makinede PostgreSQL yok. Depo dışında `embedded-postgres` ile PostgreSQL 19 açıldı; B'nin şema, nesne ve üç
+servisi değiştirilmeden çalıştırıldı. Simülatör → geçit → gRPC → DB → analiz → API → triyaj zinciri çalıştı.
+B'nin dalında iki engelleyici eksik var: `services/db.js` yok, `services/grpc/package.json` boş. Ayrıca
+analist rolü `subject_code` görebiliyor (maskeleme sızıntısı). Ayrıntı ve B/C'ye bulgular:
+`docs/integration_check.md`. Otomatik teste çevrilmedi; DB ve servisler depoda çalışır durumda değil.
+
+## 2026-12-13 · A · Hafta 7'nin referans kıyası yine sentetik; Hafta 8 belgeleri yazıldı
+Kart hâlâ yok. `compare_reference.py` sentetik kohortta uçtan uca çalıştırıldı: 24 oturum, 12 katılımcı,
+nabız OMH 0.82 bpm. Bu, aracın çalıştığını gösterir; doğruluk kanıtı değildir. Doğrulama sonuçları ve
+sınırlılıklar `docs/validation.md`'de, sunum taslağı `docs/presentation_a.md`'de.

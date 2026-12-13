@@ -3,11 +3,12 @@
 Evde ön tarama ve doktora yönlendirme **araştırma prototipi**. Tıbbi cihaz değildir, teşhis koymaz.
 Proje kuralları: [`../CLAUDE.md`](../CLAUDE.md).
 
-Hafta 1-6 — A şeridi: firmware, sensör testleri, seri çerçeve sözleşmesi, veri toplayıcı, onam formu,
+Hafta 1-8 — A şeridi: firmware, sensör testleri, seri çerçeve sözleşmesi, veri toplayıcı, onam formu,
 ölçüm protokolü (H1); sensör simülatörü, cihaz geçidi ve simülatörle ilk oturum kaydı (H2); cihaz geçidinin
 gRPC çıkışı ve analiz sonuç şablonu v1.0 (H3); nabız ve solunum çıkarımının değerlendirmesi ve düzeltmeleri,
 referans kıyas aracı (H4); gürültüden bağımsız kalite kapısı (H5); sentetik katılımcı kohortu ve ML
-özellik hattı (H6). Plan: [`../ROADMAP.md`](../ROADMAP.md).
+özellik hattı (H6); geçidin B'nin `sensor.proto`'suna bağlanması, B'nin servisleriyle uçtan uca
+entegrasyon testi, doğrulama sonuçları, sınırlılıklar ve sunum taslağı (H7-8). Plan: [`../ROADMAP.md`](../ROADMAP.md).
 
 ```
 firmware/health_node/health_node.ino  ESP32-S3 firmware (DONANIMDA DENENMEDİ)
@@ -24,7 +25,7 @@ analysis/                             ham oturum → kalite kapısı → analiz 
 analysis/evaluate.py                  nabız/solunum çıkarımının sentetik ızgarada doğruluk raporu
 analysis/compare_reference.py         analiz tahmini ↔ referans cihaz kıyas tablosu
 analysis/features.py                  ML için pencere bazlı özellikler (CSV) + katılımcıya göre ayırma
-device_gateway/                       Node.js cihaz geçidi: seri/TCP → mesaj → gRPC (SensorService) veya JSONL
+device_gateway/                       Node.js cihaz geçidi: seri/TCP → mesaj → gRPC (SensorService / B'nin SensorIngest) veya JSONL
 docs/                                 sözleşme, onam formu, ölçüm protokolü, karar notları, donanım kaydı
 tests/                                pytest
 ```
@@ -103,6 +104,9 @@ I2S BCLK=4, WS=5, SD=6; radar RX=18, TX=17. Denemeleri [`docs/hardware_log.md`](
 - B'nin `sensor.proto` dosyasının incelemesi ve karşı öneri: [`docs/sensor_proto_review.md`](docs/sensor_proto_review.md)
 - Analiz sonuç şablonu (v1.0 sabitleme adayı; C ve B onayı bekleniyor): [`docs/analysis_result.md`](docs/analysis_result.md)
 - ML özellik sözlüğü ve etiketleme (v1.0): [`docs/ml_features.md`](docs/ml_features.md)
+- Entegrasyon testi ve B/C'ye bulgular (2026-12-13): [`docs/integration_check.md`](docs/integration_check.md)
+- Doğrulama sonuçları ve sınırlılıklar: [`docs/validation.md`](docs/validation.md)
+- Sunum, A bölümü taslağı: [`docs/presentation_a.md`](docs/presentation_a.md)
 
 ## Durum
 
@@ -119,6 +123,6 @@ I2S BCLK=4, WS=5, SD=6; radar RX=18, TX=17. Denemeleri [`docs/hardware_log.md`](
 | Nabız ve solunum çıkarımı (hat 0.3.0) | **sentetik** ızgarada (648 oturum, 6 koşul) hata < 3 bpm / 2 nefes/dk: [`docs/vitals_evaluation.md`](docs/vitals_evaluation.md). Gerçek sensörde **denenmedi** |
 | Sentetik kohort (`make_sessions.py`) | pytest geçiyor; 12 sanal katılımcı × 5 oturum ≈ 40 s. Kodlar S900–S999, `source=synthetic`, referans değerleri "gerçek cihaz değil" diye işaretli |
 | ML özellikleri v1.0 (`features.py`) | pytest geçiyor; 20 s pencere, 17 özellik, etiket `task=` notundan, katılımcıya göre ayırma. Sentetik kohortta görevleri ayırıyor ama kural kapısı da ayırıyor — ML katkısı **gerçek veri** gerektirir: [`docs/ml_features.md`](docs/ml_features.md) |
-| Cihaz geçidi ↔ B'nin gRPC sunucusu | 2026-12-07 kontrol: B'nin `sensor.proto`'su hâlâ derlenmiyor (`duplicate name 'StreamResponse'`), `services/grpc/server.js` yalnızca log basıyor, DB'ye yazmıyor — veri hattı kapısı **açık** |
-| Referans cihaz kıyas tablosu | araç hazır ve testli; **gerçek oturum yok**, tablo boş — kart gelince doldurulacak |
+| Cihaz geçidi ↔ B'nin gRPC sunucusu | 2026-12-13: geçit `--ingest` ile B'nin yeni `SensorIngest` proto'suna bağlandı; simülatör → geçit → B'nin gRPC/SOAP/API servisleri → **geçici** PostgreSQL 19 uçtan uca denendi (180/180 + 2/2 satır). Veri hattı kapısı **simülatörle geçti**; B'nin dalı olduğu gibi açılmıyor (`services/db.js` yok, `package.json` boş): [`docs/integration_check.md`](docs/integration_check.md) |
+| Referans cihaz kıyas tablosu | araç hazır ve testli; sentetik kohortta uçtan uca çalıştı (24 oturum, nabız OMH 0.82 bpm — doğruluk kanıtı değil). **Gerçek oturum yok**, gerçek tablo boş — kart gelince doldurulacak |
 | Kalite kapısının gerçek veriyle ayarı, ilk gerçek oturumlar | **bloklu: kart yok** (H5 kartı). Kart gelince: sensör sketch'leri → `link_check` → protokolle oturumlar → `compare_reference.py` |
