@@ -1,0 +1,133 @@
+{
+  "oturum": {
+    "oturum_id": 101,
+    "anonim_kod": "SUBJ-SIM-001",
+    "cihaz_ad": "ESP32-S3-Node-Sim",
+    "onay_durum": true,
+    "baslangic": "2026-11-04T10:00:00Z"
+  },
+  "olcumler": [
+    {
+      "olcum_id": 1,
+      "oturum_id": 101,
+      "nabiz": 74.0,
+      "spo2": 98.2,
+      "sicaklik": 36.6,
+      "accel_x": 0.01,
+      "accel_y": -0.02,
+      "accel_z": 9.81,
+      "gyro_x": 0.1,
+      "gyro_y": 0.0,
+      "gyro_z": -0.1,
+      "motion_detected": false,
+      "olcum_zaman": "2026-11-04T10:00:01Z"
+    },
+    {
+      "olcum_id": 2,
+      "oturum_id": 101,
+      "nabiz": 76.5,
+      "spo2": 97.8,
+      "sicaklik": 36.7,
+      "accel_x": 0.03,
+      "accel_y": 0.01,
+      "accel_z": 9.79,
+      "gyro_x": 0.2,
+      "gyro_y": 0.1,
+      "gyro_z": 0.0,
+      "motion_detected": false,
+      "olcum_zaman": "2026-11-04T10:00:02Z"
+    },
+    {
+      "olcum_id": 3,
+      "oturum_id": 101,
+      "nabiz": 118.0,
+      "spo2": 91.0,
+      "sicaklik": 36.7,
+      "accel_x": 2.45,
+      "accel_y": -1.8,
+      "accel_z": 11.2,
+      "gyro_x": 14.5,
+      "gyro_y": -9.2,
+      "gyro_z": 8.1,
+      "motion_detected": true,
+      "olcum_zaman": "2026-11-04T10:00:03Z"
+    },
+    {
+      "olcum_id": 4,
+      "oturum_id": 101,
+      "nabiz": 82.0,
+      "spo2": 96.5,
+      "sicaklik": 37.6,
+      "accel_x": 0.02,
+      "accel_y": 0.0,
+      "accel_z": 9.8,
+      "gyro_x": 0.0,
+      "gyro_y": 0.1,
+      "gyro_z": 0.0,
+      "motion_detected": false,
+      "olcum_zaman": "2026-11-04T10:00:04Z"
+    }
+  ],
+  "analiz_sonucu": {
+    "analiz_id": 501,
+    "oturum_id": 101,
+    "aciklama": "Sinyal kalitesi yeterli; hafif vücut sıcaklığı artışı gözlendi.",
+    "kalite_skoru": 0.88,
+    "analiz_zaman": "2026-11-04T10:00:05Z"
+  },
+  "triyaj_sonucu": {
+    "triyaj_id": 901,
+    "analiz_id": 501,
+    "sonuc": "izle",
+    "gerekce": "Sıcaklık 37.6 °C ölçüldü, SpO2 ve nabız olağan aralıkta. Bir süre dinlenip ölçümü tekrarlayın.",
+    "sonuc_zaman": "2026-11-04T10:00:06Z",
+    "kaynak": "llm_agent",
+    "tetiklenen_kurallar": [
+      "TEMP_MILD_ELEVATED"
+    ]
+  },
+  "gecmis_oturumlar": [
+    {
+      "oturum_id": 101,
+      "anonim_kod": "SUBJ-SIM-001",
+      "cihaz_ad": "ESP32-S3-Node-Sim",
+      "baslangic": "2026-11-04T10:00:00Z",
+      "kalite_skoru": 0.88,
+      "sonuc": "izle",
+      "gerekce": "Sıcaklık 37.6 °C ölçüldü, SpO2 ve nabız olağan aralıkta.",
+      "referans_kiyas": [
+        {
+          "olcum_tur": "SpO2",
+          "sensor_deger": 97.8,
+          "referans_deger": 98.0
+        },
+        {
+          "olcum_tur": "Sıcaklık",
+          "sensor_deger": 37.6,
+          "referans_deger": 37.5
+        }
+      ]
+    },
+    {
+      "oturum_id": 100,
+      "anonim_kod": "SUBJ-SIM-001",
+      "cihaz_ad": "ESP32-S3-Node-Sim",
+      "baslangic": "2026-11-02T14:20:00Z",
+      "kalite_skoru": 0.94,
+      "sonuc": "normal",
+      "gerekce": "Nabız, oksijen satürasyonu ve vücut sıcaklığı olağan aralıkta ölçüldü.",
+      "referans_kiyas": [
+        {
+          "olcum_tur": "SpO2",
+          "sensor_deger": 98.5,
+          "referans_deger": 99.0
+        },
+        {
+          "olcum_tur": "Sıcaklık",
+          "sensor_deger": 36.6,
+          "referans_deger": 36.6
+        }
+      ]
+    }
+  ]
+}
