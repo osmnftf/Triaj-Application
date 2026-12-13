@@ -4,8 +4,10 @@
 //   node src/cli.js --port COM5                               # ESP32, JSONL → stdout
 //   node src/cli.js --port socket://127.0.0.1:7000 --out data/gw.jsonl --no-audio
 //   node src/cli.js --port socket://127.0.0.1:7000 --grpc 127.0.0.1:50051 --session 12 --reconnect
+//   node src/cli.js --port socket://127.0.0.1:7000 --ingest 127.0.0.1:50051 --session <UUID> --subject S900
 //
-// Çıkış: --grpc verilirse SensorService'e gRPC akışı; --out verilirse (veya --grpc yoksa) JSONL.
+// Çıkış: --grpc verilirse SensorService'e gRPC akışı (A'nın öneri proto'su, ham örnekler); --ingest verilirse
+// B'nin SensorIngest.StoreMeasurement'ına saniyelik türetilmiş değerler; --out verilirse (veya ikisi de yoksa) JSONL.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +23,10 @@ const { values: a } = parseArgs({
     out: { type: 'string' },
     grpc: { type: 'string' },
     proto: { type: 'string' },
+    ingest: { type: 'string' },
+    'ingest-proto': { type: 'string' },
     session: { type: 'string' },
+    subject: { type: 'string', default: '' },
     'no-audio': { type: 'boolean', default: false },
     reconnect: { type: 'boolean', default: false },
     duration: { type: 'string', default: '0' },
@@ -31,6 +36,7 @@ const { values: a } = parseArgs({
 
 if (a.help || !a.port) {
   console.error('kullanım: node src/cli.js --port COM5|socket://host:port [--grpc HOST:PORT [--proto DOSYA]]');
+  console.error('                         [--ingest HOST:PORT --session UUID [--subject KOD] [--ingest-proto DOSYA]]');
   console.error('                         [--out FILE|-] [--session ID] [--no-audio] [--reconnect]');
   console.error('                         [--duration SANİYE] [--baud 921600]');
   process.exit(a.help ? 0 : 2);
@@ -48,7 +54,19 @@ if (a.grpc) {
   sinks.push(grpcSink);
   log(`gRPC: ${a.grpc} (proto: ${path.basename(a.proto ?? DEFAULT_PROTO)})`);
 }
-const out = a.out ?? (a.grpc ? null : '-');
+let ingestSink = null;
+if (a.ingest) {
+  if (!a.session) {
+    console.error("--ingest için --session (B'nin session tablosundaki UUID) zorunlu");
+    process.exit(2);
+  }
+  const { IngestSink, INGEST_PROTO } = await import('./ingest_sink.js');
+  const protoPath = a['ingest-proto'] ?? INGEST_PROTO;
+  ingestSink = new IngestSink(a.ingest, { sessionId: a.session, subjectCode: a.subject, protoPath, includeAudio, log });
+  sinks.push(ingestSink);
+  log(`ingest: ${a.ingest} (proto: ${path.basename(protoPath)})`);
+}
+const out = a.out ?? (a.grpc || a.ingest ? null : '-');
 if (out) {
   let outStream = process.stdout;
   if (out !== '-') {
@@ -59,7 +77,11 @@ if (out) {
 }
 const sink = sinks.length === 1 ? sinks[0] : new TeeSink(sinks);
 const gw = new Gateway(sink, { sessionId: a.session ?? null });
-const summary = () => JSON.stringify(grpcSink ? { ...gw.summary(), grpc: grpcSink.stats() } : gw.summary());
+const summary = () => JSON.stringify({
+  ...gw.summary(),
+  ...(grpcSink && { grpc: grpcSink.stats() }),
+  ...(ingestSink && { ingest: ingestSink.stats() }),
+});
 
 let stopping = false;
 let current = null;
@@ -94,4 +116,5 @@ while (!stopping) {
 clearInterval(timer);
 await sink.close();
 if (grpcSink) log('servis yanıtı', JSON.stringify(grpcSink.lastAck));
+if (ingestSink) log('ingest son yanıt', JSON.stringify(ingestSink.lastReply));
 log('özet', summary());
