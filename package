@@ -1,0 +1,24 @@
+{
+  "name": "evde-on-tarama-ve-yonlendirme-prototipi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "gRPC, SOAP, API geçidi ve PostgreSQL",
+  "scripts": {
+    "grpc": "node src/grpc/server.js",
+    "gateway": "node src/gateway/server.js",
+    "soap": "node src/soap/server.js",
+    "dev": "node src/gateway/server.js",
+    "db:init": "node scripts/init-db.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.13.4",
+    "@grpc/proto-loader": "^0.7.13",
+    "axios": "^1.8.4",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.3",
+    "soap": "^1.1.10"
+  },
+  "devDependencies": {}
+}
