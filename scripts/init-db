@@ -1,0 +1,19 @@
+require("dotenv").config();
+const fs = require("fs");
+const path = require("path");
+const db = require("../src/db");
+
+(async () => {
+  try {
+    for (const file of ["001_schema.sql", "002_views_functions_procedures.sql"]) {
+      const sql = fs.readFileSync(path.join(__dirname, "../db", file), "utf8");
+      await db.query(sql);
+      console.log(`${file} uygulandı`);
+    }
+  } catch (e) {
+    console.error(e);
+    process.exitCode = 1;
+  } finally {
+    await db.pool.end();
+  }
+})();
