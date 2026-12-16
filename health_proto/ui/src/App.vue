@@ -66,10 +66,10 @@ onMounted(() => startStream());
 
     <nav class="tabs">
       <button :class="['tab-btn', { active: activeTab === 'live' }]" @click="activeTab = 'live'">
-        Canlı Ölçüm & Triyaj (Hafta 2-4)
+        Canlı Ölçüm & Triyaj 
       </button>
       <button :class="['tab-btn', { active: activeTab === 'reports' }]" @click="activeTab = 'reports'">
-        Geçmiş & Referans Raporları (Hafta 5)
+        Geçmiş & Referans Raporları 
       </button>
     </nav>
 
