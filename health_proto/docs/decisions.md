@@ -174,3 +174,23 @@ analist rolü `subject_code` görebiliyor (maskeleme sızıntısı). Ayrıntı v
 Kart hâlâ yok. `compare_reference.py` sentetik kohortta uçtan uca çalıştırıldı: 24 oturum, 12 katılımcı,
 nabız OMH 0.82 bpm. Bu, aracın çalıştığını gösterir; doğruluk kanıtı değildir. Doğrulama sonuçları ve
 sınırlılıklar `docs/validation.md`'de, sunum taslağı `docs/presentation_a.md`'de.
+
+## 2026-12-17 · A (entegrasyon) · Üç dal birleştirildi; B ve C bulguları düzeltildi
+`integration/week8` dalında `b/week1-week8`, `a/week8-integration` ve `c` birleştirildi (tek çakışma
+`.gitignore`). Sahipler: B (servisler, DB, proto), C (ajan, arayüz). Değişiklikler sahiplerin gözden
+geçirmesine açık; ayrıntı ve doğrulama `docs/integration_check.md` sonunda.
+
+- **Triyaj etiketleri:** çıktı şablonu (C) Türkçe, DB kodu İngilizce kalır. Eşleme tek yerde,
+  `services/gateway/orchestrator.js`: `normal↔normal`, `izle↔monitor`, `doktora başvurun↔seek_care`,
+  `tekrar ölçün↔remeasure`. DB şemasına dokunulmadı.
+- **Orkestrasyon:** `POST /api/triage/:id` analiz sonucunu (v1.0) alır → `analysis_result` satırı →
+  `retry` ise ajana sorulmadan `tekrar ölçün` → değilse C'nin ajanı (`POST :8002/api/triage`) → ajan
+  yoksa geçitteki `runTriage` (`kaynak: gateway_fallback`). Eski gövde hâlâ kabul edilir.
+- **Kalite skoru:** hat sayısal skor üretmiyor. Ajan ve arayüz 0–1 skor beklediği için `quality.status`
+  sabit eşlenir: `ok 1.0`, `degraded 0.7`, `retry 0.0`. Ölçüm değildir; DB'de `quality_score` NULL kalır.
+- **Deri sıcaklığı** ajana `sicaklik` olarak gönderilmez (ateş kuralı vücut sıcaklığı içindir).
+- **Proto:** `HeartRate.spo2` → `optional double` (kablo uyumlu). SpO2'siz nabız artık 0 yerine NULL yazılır.
+  Geçitteki kopya (`sensor_b.proto`) silindi; geçit depo kökündeki `proto/sensor.proto`'yu kullanır.
+- **`triage_result.source`** sütunu eklendi (`ALTER ... ADD COLUMN IF NOT EXISTS`), `sp_save_triage`
+  isteğe bağlı 4. parametre aldı. Arayüzdeki "Kaynak" etiketi artık gerçek kaynağı gösteriyor.
+- **Portlar:** geçit 3000, SOAP 8001, ajan 8002 (eskiden 3000, çakışıyordu), gRPC 50051, arayüz 5173.

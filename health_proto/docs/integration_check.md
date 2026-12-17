@@ -94,15 +94,59 @@ ekleyeceği bir uçla yazmalı.
 ## Tekrar üretmek
 
 ```bash
-# B'nin dalı (db.js ve package.json eklendikten sonra) ve PostgreSQL açıkken, health_proto/ içinden:
-psql -f db/schema.sql && psql -f db/view_function_procedure.sql      # B'nin dalında
+# PostgreSQL ve servisler açıkken (kök README), health_proto/ içinden:
+(cd .. && npm run db:init -- --demo)
 python simulator/simulator.py --synthetic --hr 72 --rr 14 --duration 60 --seed 1 --tcp 7100
 node device_gateway/src/cli.js --port socket://127.0.0.1:7100 --ingest 127.0.0.1:50051 \
      --session <SOAP StartSession UUID> --subject S900 --duration 70
 python simulator/simulator.py --synthetic --hr 72 --rr 14 --duration 60 --seed 1 --out data/s1.bin
 python analysis/analyze.py --stream data/s1.bin --out data/s1.json
 node device_gateway/tools/store_analysis.js --ingest 127.0.0.1:50051 --session <UUID> --subject S900 data/s1.json
+# 2026-12-17'den beri: triyaj (ajan :8002 açıkken) ve arayüzün okuduğu paket
+curl -X POST localhost:3000/api/triage/<UUID> -H 'Content-Type: application/json' --data-binary @data/s1.json
+curl localhost:3000/api/sessions/<UUID>/latest
 ```
 
 Bu deneme otomatik teste dönüştürülmedi: PostgreSQL ve B'nin servisleri depoda kurulu/çalışır değil.
 Geçidin iki çıkışı sahte servislerle `npm test` içinde sınanıyor (`test/ingest_sink.test.js`).
+
+## Güncelleme (2026-12-17): birleştirme ve düzeltmeler
+
+Dallar `integration/week8` dalında birleştirildi: `b/week1-week8` @ `05ce23f`, `a/week8-integration` @
+`3d6cac6`, `c` @ `4450793`. Yukarıdaki bulguların durumu:
+
+| Bulgu | Durum |
+| --- | --- |
+| B1 `services/db.js` yok | eklendi |
+| B2 `services/grpc/package.json` boş | silindi; kökteki `package` → `package.json`, script yolları `src/` → `services/` |
+| B3 maskeleme sızıntısı | analist yalnızca `vw_analyst_masked`'i okuyor (diğer 4 view ve tablolar reddediliyor, denendi) |
+| B4 maskeli view satır çoğalması | son analiz `LATERAL ... LIMIT 1`; 2. analiz satırından sonra 62 → 62 |
+| B5 SpO2'siz nabız | `optional double spo2`; SpO2'siz nabız `spo2 = NULL` yazıldı |
+| B6 `vw_live_session` boş sütun | her değer kendi son dolu satırından |
+| B7 `timestamp_ms = 0` | reddediliyor |
+| B8 WSDL adresi | SOAP sunucusu `SOAP_PORT`'u WSDL'e yazıyor |
+| C1 mock dosyası | C'nin dalında var |
+| C2 API ucu ve alan adları | geçide `GET /api/sessions/:id/latest` (`:id` = UUID ya da `latest`), Türkçe alanlarla |
+| C3 etiketler | eşleme tablosu (`decisions.md`, 2026-12-17) |
+| C4 kalite eşiği | kapı `quality.status === 'retry'`; skor sabit eşleme |
+
+Ek düzeltmeler: B'nin `scripts/init-db` ve `test/orchestrator.test` dosyalarına `.js` uzantısı eklendi, dosya adları
+ve `require` yolları düzeltildi; C'nin ajan sunucusu 3000'den 8002'ye taşındı ve `POST /api/triage` aldı;
+arayüz API modu sabit `101` ve `localhost:3000` yerine Vite proxy'si ve oturum UUID'si kullanıyor;
+`scikit-learn` `pc/requirements.txt`'e eklendi; ajan gerekçesinde ölçülmeyen değer artık yazılmıyor.
+
+**Denendi (embedded-postgres, PostgreSQL 19, Windows x64; gerçek kart yok):** şema iki kez üst üste
+kuruldu → SOAP onamsız oturum reddedildi, onamlı oturum açıldı → simülatör (20 s) → geçit `--ingest` →
+gRPC: 60/60 yazıldı → üç senaryo analiz edildi ve `POST /api/triage`'a verildi:
+
+| Senaryo | Analiz | Triyaj | Kaynak |
+| --- | --- | --- | --- |
+| 72 bpm, SpO2 96.9 | ok | normal | llm_agent (API anahtarı yok: yerleşik sentezleyici) |
+| sürekli hareket | retry | tekrar ölçün | quality_gate |
+| 80 bpm, SpO2 86.1 | ok | doktora başvurun | rule_engine (SPO2_CRITICAL_LOW) |
+| ajan kapalı, 72 bpm | ok | normal | gateway_fallback |
+
+`GET /api/sessions/latest/latest` Vite proxy'si (5173) üzerinden doğru oturumu döndürdü. Arayüz
+`vite build` ile derleniyor; tarayıcıda görsel olarak denenmedi. Canlı Gemini çağrısı denenmedi.
+
+Testler: Python 74, geçit 19, servisler (kök `npm test`) 8, arayüz (vitest) 3 — hepsi geçiyor.
