@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "pipeline_version": "0.3.0",
+  "session_id": null,
+  "subject_code": null,
+  "source": "simulator",
+  "analyzed_at": "2026-10-20T17:08:01+00:00",
+  "window": {
+    "start_s": 7.0,
+    "end_s": 15.0,
+    "duration_s": 8.0
+  },
+  "quality": {
+    "status": "retry",
+    "message": "Ölçüm kalitesi yetersiz; lütfen hareketsiz durup tekrar ölçün.",
+    "reasons": [
+      {
+        "code": "motion_partial",
+        "signal": "imu",
+        "severity": "degraded",
+        "message": "Ölçümün bir kısmında hareket var; yalnızca hareketsiz bölüm kullanıldı."
+      },
+      {
+        "code": "motion",
+        "signal": "imu",
+        "severity": "retry",
+        "message": "Hareket nedeniyle yeterince uzun hareketsiz bölüm yok."
+      }
+    ],
+    "metrics": {
+      "recording_duration_s": 60.0,
+      "frames_missing_fraction": 0.0,
+      "fraction_moving": 0.35,
+      "ppg_dc_ir": 120250.6,
+      "perfusion_index": 0.0103,
+      "pulse_periodicity": 0.829,
+      "pulse_perfusion_index": 0.0094
+    }
+  },
+  "vitals": {
+    "heart_rate": {
+      "value": null,
+      "unit": "bpm",
+      "confidence": 0.0,
+      "method": "none"
+    },
+    "spo2": {
+      "value": null,
+      "unit": "%",
+      "confidence": 0.0,
+      "method": "none",
+      "calibrated": false
+    },
+    "respiration_rate": {
+      "value": null,
+      "unit": "breaths/min",
+      "confidence": 0.0,
+      "method": "none"
+    },
+    "skin_temperature": {
+      "value": null,
+      "unit": "degC",
+      "confidence": 0.0,
+      "method": "none"
+    }
+  },
+  "motion": {
+    "imu_available": true,
+    "fraction_moving": 0.35,
+    "index_g": 0.1234
+  },
+  "disclaimer": "Araştırma prototipi; tıbbi cihaz değildir ve teşhis koymaz. Değerler referans cihazla doğrulanmamıştır."
+}

@@ -1,0 +1,76 @@
+// sensor.proto için ÖNERİ (sahibi: A, karar veren: B).
+//
+// Asıl sözleşme B'nin `proto/sensor.proto` dosyasıdır. O dosya 2026-11-14 itibarıyla derlenmiyor ve
+// ham PPG örneklerini taşımıyor (ayrıntı: docs/sensor_proto_review.md); geçit bloklanmasın diye gRPC
+// çıkışı şimdilik bu öneriyle çalışır. B'nin dosyası sabitlenince geçit `--proto` ile ona geçer ve
+// bu dosya silinir.
+//
+// B'nin iskeleti korunmuştur: paket, servis, RPC ve zarf mesajının adları aynıdır. Değişen yalnızca
+// `oneof payload` içeriğidir: türetilmiş değerler (bpm, spo2, decibel) yerine ham örnekler. Nabız ve
+// SpO2 geçitte bilinmez; onları analiz servisi ham sinyalden hesaplar.
+
+syntax = "proto3";
+
+package iot.sensors;
+
+import "google/protobuf/timestamp.proto";
+
+service SensorService {
+  // Geçit oturum boyunca tek akış açar; servis akış kapanınca özet döner.
+  rpc StreamSensorData(stream SensorData) returns (StreamResponse);
+}
+
+message SensorData {
+  string device_id = 1;                       // HELLO'daki `device`
+  google.protobuf.Timestamp timestamp = 2;    // PC'nin çerçeveyi aldığı an
+  string session_id = 3;                      // boş = oturum henüz açılmadı
+
+  oneof payload {
+    DeviceInfo device_info = 10;
+    SensorBatch sensor_batch = 11;
+    AudioChunk audio = 12;
+    RadarChunk radar = 13;
+  }
+}
+
+// HELLO çerçevesi: açılışta ve 5 s'de bir. Yeni akışın ilk mesajı her zaman budur.
+message DeviceInfo {
+  string firmware = 1;
+  uint32 ppg_fs = 2;                          // Hz
+  uint32 imu_fs = 3;                          // Hz
+  uint32 audio_fs = 4;                        // Hz
+  uint32 frame_ms = 5;                        // SENSORS çerçeve aralığı
+  map<string, bool> sensors = 6;              // sensör adı → algılandı mı
+  bool simulated = 7;                         // simülatör verisi (gerçek ölçüm değil)
+}
+
+// SENSORS çerçevesi: 250 ms'lik ham örnek paketi.
+message SensorBatch {
+  uint32 device_t_ms = 1;                     // cihaz millis()
+  uint32 seq = 2;                             // boşluk = kayıp çerçeve; azalırsa cihaz yeniden başladı
+  repeated uint32 ppg_ir = 3;                 // ham ADC
+  repeated uint32 ppg_red = 4;
+  repeated float accel_x = 5;                 // g
+  repeated float accel_y = 6;
+  repeated float accel_z = 7;
+  repeated float gyro_x = 8;                  // derece/s
+  repeated float gyro_y = 9;
+  repeated float gyro_z = 10;
+  optional float temp_c = 11;                 // deri sıcaklığı; okunamadıysa alan yok
+}
+
+message AudioChunk {
+  uint32 sample_rate = 1;
+  bytes pcm16le = 2;                          // mono, little-endian PCM16
+}
+
+// MR60BHA2 çerçeve formatı doğrulanmadı; ham iletilir.
+message RadarChunk {
+  bytes data = 1;
+}
+
+message StreamResponse {
+  bool success = 1;
+  string message = 2;
+  uint64 received = 3;                        // servisin aldığı mesaj sayısı
+}

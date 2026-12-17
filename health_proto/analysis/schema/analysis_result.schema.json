@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/triyaj/health_proto/analysis_result.schema.json",
+  "title": "Analiz sonuç şablonu",
+  "description": "Sinyal işleme + kalite kapısı çıktısı. Sahip: A. Bekleyen: C (ajan araçları), B (rapor servisi). Yalnızca sayısal tahmin içerir; yorum/triyaj içermez. quality.status = 'retry' ise tüm vital değerleri null'dır ve ajan 'tekrar ölçün' demelidir.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "pipeline_version", "session_id", "subject_code", "source", "analyzed_at",
+               "window", "quality", "vitals", "motion", "disclaimer"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "pipeline_version": {"type": "string"},
+    "session_id": {"type": ["integer", "null"]},
+    "subject_code": {"type": ["string", "null"], "pattern": "^S[0-9]{3}$"},
+    "source": {"enum": ["hardware", "simulator", "synthetic", "unknown"]},
+    "analyzed_at": {"type": "string", "format": "date-time"},
+    "window": {
+      "description": "Analizde kullanılan hareketsiz bölüm (oturum başından saniye).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_s", "end_s", "duration_s"],
+      "properties": {
+        "start_s": {"type": "number", "minimum": 0},
+        "end_s": {"type": "number", "minimum": 0},
+        "duration_s": {"type": "number", "minimum": 0}
+      }
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "message", "reasons", "metrics"],
+      "properties": {
+        "status": {
+          "description": "ok: güvenilir; degraded: değerler var ama bazı sinyaller eksik/zayıf; retry: değer verilmez, tekrar ölçülmeli.",
+          "enum": ["ok", "degraded", "retry"]
+        },
+        "message": {"type": ["string", "null"]},
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "signal", "severity", "message"],
+            "properties": {
+              "code": {
+                "enum": ["too_short", "motion", "no_finger", "weak_signal", "hr_unavailable",
+                         "motion_partial", "imu_missing", "frames_dropped", "ibi_variability_high",
+                         "hr_inconsistent", "audio_missing", "audio_silent", "audio_clipping",
+                         "respiration_unavailable", "respiration_inconsistent", "temp_no_contact"]
+              },
+              "signal": {"enum": ["ppg", "imu", "audio", "respiration", "temperature", "stream"]},
+              "severity": {"enum": ["degraded", "retry"]},
+              "message": {"type": "string"}
+            }
+          }
+        },
+        "metrics": {
+          "description": "Kalite kapısının kullandığı ham ölçütler (hata ayıklama ve ML özellikleri için).",
+          "type": "object",
+          "additionalProperties": {"type": ["number", "null"]},
+          "properties": {
+            "recording_duration_s": {"type": ["number", "null"]},
+            "frames_missing_fraction": {"type": ["number", "null"]},
+            "fraction_moving": {"type": ["number", "null"]},
+            "ppg_dc_ir": {"type": ["number", "null"]},
+            "perfusion_index": {"type": ["number", "null"]},
+            "audio_rms_dbfs": {"type": ["number", "null"]},
+            "audio_clip_fraction": {"type": ["number", "null"]}
+          }
+        }
+      }
+    },
+    "vitals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["heart_rate", "spo2", "respiration_rate", "skin_temperature"],
+      "properties": {
+        "heart_rate": {"$ref": "#/$defs/vital", "properties": {"unit": {"const": "bpm"}}},
+        "spo2": {
+          "$ref": "#/$defs/vital",
+          "description": "Kalibre edilmemiş SpO2 tahmini; referans oksimetre ile karşılaştırılmadan klinik anlam taşımaz.",
+          "properties": {"unit": {"const": "%"}, "calibrated": {"type": "boolean"}},
+          "required": ["calibrated"]
+        },
+        "respiration_rate": {"$ref": "#/$defs/vital", "properties": {"unit": {"const": "breaths/min"}}},
+        "skin_temperature": {
+          "$ref": "#/$defs/vital",
+          "description": "MAX30205 deri sıcaklığı; vücut iç sıcaklığı değildir (genelde 1-4 °C düşüktür).",
+          "properties": {"unit": {"const": "degC"}}
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["imu_available", "fraction_moving", "index_g"],
+      "properties": {
+        "imu_available": {"type": "boolean"},
+        "fraction_moving": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "index_g": {"type": ["number", "null"], "minimum": 0}
+      }
+    },
+    "disclaimer": {"type": "string"}
+  },
+  "$defs": {
+    "vital": {
+      "type": "object",
+      "required": ["value", "unit", "confidence", "method"],
+      "properties": {
+        "value": {"type": ["number", "null"]},
+        "unit": {"type": "string"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "method": {"type": "string"},
+        "calibrated": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

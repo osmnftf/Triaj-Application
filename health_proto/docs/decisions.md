@@ -1,0 +1,176 @@
+# Karar notları
+
+Kısa gerekçeler; her karar tarih ve sahip ile.
+
+## 2026-10-20 · A · Seri çerçevede checksum kapsamı
+XOR `type`, `len` ve payload'u kapsar, senkron baytlarını kapsamaz. Senkron sabit olduğu için
+eklemek bilgi katmaz; `len`'i dahil etmek bozuk uzunluğun yanlış çerçeve kesmesini yakalar.
+
+## 2026-10-20 · A · SENSORS çerçevesi JSON, 250 ms paket
+Örnek başına çerçeve yerine 250 ms'lik paket: başlık/JSON yükü azalır (~4 çerçeve/s), geçitte (B)
+çözmek kolay kalır. Ses yüksek hızlı olduğu için ikili (PCM16) ayrı tipte.
+
+## 2026-10-20 · A · TCP okumada pyserial yerine doğrudan socket
+pyserial'ın `socket://` okuyucusu bağlantı kapanırken o çağrıda tamponladığı baytları atıyordu (testte
+son çerçeve kayboldu). Collector TCP için doğrudan `socket.recv` kullanır; seri port için pyserial kalır.
+
+## 2026-10-20 · A · SQLite geçici şema
+Asıl DB şemasının sahibi B. `Storage` arayüzü korunur; PostgreSQL'e geçişte yalnızca uygulama değişir.
+`sessions.consent` CHECK (consent = 1) ile onamsız oturum DB seviyesinde de engellenir.
+
+## 2026-10-26 · A · Sensörler ana firmware'den önce ayrı sketch'lerle denenir
+`firmware/sensor_tests/` altındaki her sketch tek bir sensörü, ana firmware ile aynı ayarlarla okur ve
+insan okunur özet basar. Hata ayıklarken çerçeve protokolü ve diğer sensörler devre dışı kalır; bir sensör
+burada çalışıyorsa ana firmware'deki aynı kod da çalışır.
+
+## 2026-10-26 · A · link_check onam istemez çünkü hiçbir şey kaydetmez
+Oturum öncesi cihaz kontrolü katılımcı yokken yapılır ve yalnızca özet basar. Veri kaydeden tek yol
+collector'dır ve `--consent` kontrolü orada kalır.
+
+## 2026-10-26 · A · Ad–kod eşlemesi tutulmaz; ses kaydı ayrı onay
+Katılımcı kodunu yalnızca katılımcıya verilen kart taşır; silme talebi kodla yapılır. İmzalı form kodsuz
+saklanır, böylece form ile veri bağlanamaz. Nefes sesi daha hassas olduğu için ayrı onay kutusu var;
+onay yoksa collector `--no-audio` ile çalışır.
+
+## 2026-10-26 · A · Oturum notları `anahtar=değer` biçiminde
+`protocol=v1 task=rest|motion|nofinger` gibi notlar ML veri setinde etiket ve filtre olarak kullanılır;
+serbest metin elle temizlik gerektirirdi. Asıl DB şemasında (B) bu alanlar sütun olabilir.
+
+## 2026-10-20 · A · Simülatör TCP üzerinden de yayın yapar
+Windows'ta sanal seri port çifti (com0com) kurulum ister; TCP sunucusu kurulumsuz çalışır.
+Collector `socket://host:port`, Node.js geçidi `net.connect` ile aynı bayt akışını okur. Seri port
+hedefi (`--serial`) de korunur.
+
+## 2026-11-02 · A · Cihaz geçidi ayrı klasörde: `device_gateway/`
+B'nin API geçidiyle karışmasın diye cihaz geçidi (A) ayrı klasörde ve kendi `package.json`'ı ile durur.
+Çerçeve çözücü JS'e taşındı; Python referansıyla aynı davrandığı altın test verisiyle
+(`device_gateway/test/fixtures/`) doğrulanır.
+
+## 2026-11-02 · A · Geçit önce JSONL yazar, gRPC sensor.proto sabitlenince
+`sensor.proto` (B) gelmeden geçit bloklanmasın diye çerçeveler düz mesajlara çevrilip JSONL yazılıyor.
+Mesaj alanları `docs/gateway_messages.md`'de B'ye öneri olarak duruyor; gRPC çıkışı Hafta 3'te eklenir.
+
+## 2026-11-03 · A · Analiz sonuç şablonu Hafta 3'ten öne çekildi
+C'nin ajan araçları ve B'nin rapor servisi bu şablonu bekliyor; simülatör hazır olduğu için taslak v1.0
+şimdi yazıldı. Çıktı yalnızca sayısal tahmin ve kalite içerir, triyaj kararı içermez. `retry` durumunda
+tüm vital değerleri `null` döner (kalite kapısı kuralı). Hafta 3 sonuna kadar C ve B yorumuyla sabitlenir.
+
+## 2026-11-03 · A · İlk oturum kaydı simülatörle
+Kart henüz yok; Hafta 2'nin "ilk oturum kaydı" maddesi sentetik oturumla (S900, `source=synthetic`)
+yapıldı ve analiz hattından geçirildi. Donanımla ilk kayıt `docs/hardware_log.md`'ye ayrıca yazılacak.
+Simülatör TCP'de tek istemciye yayın yaptığından collector ve geçit aynı anda bağlanamaz; gerekirse
+Hafta 3'te çoklu istemci eklenir.
+
+## 2026-11-14 · A · gRPC çıkışı A'nın proto önerisiyle; B'nin sensor.proto'su derlenmiyor
+B'nin `proto/sensor.proto` dosyası (`b/week1-sensor-proto`, b080da4) iki kapanmamış mesaj ve çift tanım
+yüzünden derlenmiyor; ayrıca ham PPG yerine bpm/spo2 taşıyor, oysa bunları geçit bilmez. Geçit bloklanmasın
+diye gRPC çıkışı `device_gateway/proto/sensor_proposal.proto` ile yazıldı: B'nin paket/servis/RPC/zarf adları
+korunur, yalnızca payload ham paketlere çevrilir. Bulgular `docs/sensor_proto_review.md`'de; karar B'nin.
+Proto çalışma anında yüklendiği için (`--proto`) B'nin dosyasına geçiş yalnızca `grpc_sink.js`'deki eşlemeyi etkiler.
+
+## 2026-11-14 · A · gRPC'de geri basınç: sensör bekler, ses atılır; servis yokken geçit durmaz
+Sensör paketleri analiz için vazgeçilmez, ses ise bant genişliğinin çoğu; servis yavaşsa ses parçaları
+sayılarak atılır. Servis yokken mesajlar atılır ve en erken 1 s sonra yeni akış açılır; yeni akış son
+`device_info` ile başlar ki servis örnekleme hızlarını bilsin. Geçit DB'ye yazmaz ve tamponlamaz —
+kalıcılık B'nin servisinin işi.
+
+## 2026-11-14 · A · Sahte SensorService yalnızca test/deneme için
+`device_gateway/tools/mock_sensor_service.js` akışı sayar, hiçbir şey kaydetmez. Veri hattı kapısı
+("veri gRPC ile veritabanına yazılır") bununla **kapanmaz**; B'nin gRPC → PostgreSQL servisi gerekir.
+
+## 2026-11-14 · A · Analiz sonuç şablonu v1.0 A tarafında donduruldu
+Hafta 2'deki taslağa alan eklenmedi. Şema, örnekler, kalite kodu tablosu ve `analyze.py` bir sözleşme
+testiyle (`tests/test_analysis_contract.py`) birbirine bağlandı. C ve B'den yorum gelmedi; onayları
+Trello kartında bekleniyor, o zamana kadar durum "sabitleme adayı".
+
+## 2026-11-14 · A · Simülatör TCP'de `--loop` ile çoklu istemci
+Collector ve geçit aynı anda bağlanabilsin diye her istemci ayrı iş parçacığında, akışı baştan alır.
+`--loop` yokken davranış aynı (tek istemci, bir kez). Bayt akışı ve HELLO alanları değişmedi.
+
+## 2026-11-15 · A · Nabız ve solunumda yarı hız hatası: en kısa güçlü otokorelasyon tepesi
+Sentetik ızgara değerlendirmesi (`analysis/evaluate.py`) iki hata buldu: zayıf perfüzyon + gürültüde nabız
+110–180 bpm'de yarıya/üçte bire düşüyordu (54 durumun 22'si ölçüt dışı, üstelik kalite `ok`), hızlı solunum +
+yavaş nabızda PPG solunumu yarıya düşüyordu. Neden: otokorelasyon periyodun katlarında da tepe yapar ve
+en yüksek tepe 2T/3T olabilir; tepe sayımı bu periyotla sınırlandığı için iki yöntem birbirini doğruluyordu.
+Çözüm: en yüksek tepenin %85'ine ulaşan en kısa gecikmeli tepe seçilir. Ses zarfında uygulanmaz, çünkü orada
+nefes alma/verme tümsekleri yarı periyotta gerçekten güçlü bir tepe yapar.
+
+## 2026-11-15 · A · Nabız, medyan yerine medyana yakın aralıkların ortalamasından
+Tepe konumları 10 ms'ye yuvarlı olduğundan medyan aralık 150 bpm'de 150/153.8 basamakları veriyordu
+(hata 3.8 bpm, ölçüt dışı). Medyanın ±%25'i içindeki aralıkların ortalaması basamağı ortalar; kaçan veya
+fazla sayılan vuruşlar dışarıda kalır. Şema değişmedi, `pipeline_version` 0.2.0 oldu.
+
+## 2026-11-15 · A · Bulgu: perfüzyon indeksi gürültüyle şişiyor (Hafta 5 kalite kapısı işi)
+Aynı zayıf sinyalde temiz kayıt `weak_signal` ile reddedilirken (PI 0.0016–0.0019) gürültülü kayıt geçiyor
+(PI 0.0022–0.0024): PI yüzdelik genlikten hesaplandığı için gürültüyü de sinyal sayıyor ve nabız arttıkça
+düşüyor. Şimdilik değiştirilmedi; verilen değerler bu koşulda doğru (hata < 2 bpm). Kalite kapısı kartında
+(H5) gürültüden bağımsız bir ölçütle ele alınacak.
+
+## 2026-11-15 · A · Referans kıyas tablosu aracı hazır, gerçek veri yok
+`analysis/compare_reference.py` referansı olan oturumları analiz edip ölçüt başına yanlılık/OMH tablosu
+üretir. Kart henüz yok; araç yalnızca sentetik oturumlarla denendi ve o satırları "doğruluk kanıtı değil"
+diye işaretler. Oturum satırları ölçüm verisidir, `data/` altında kalır; rapora yalnızca özet girer.
+
+## 2026-11-23 · A · Kalite kapısı nabız bileşeninin gücüne bakar, ham PI'ye değil
+H4 bulgusunun devamı. Parmak temasta ama nabız yokken (`--perfusion 0 --ppg-noise 400`) ham PI 0.0024 ile
+eşiği geçiyordu ve eski hat 12 denemenin 12'sinde `degraded` + 70–88 bpm **uydurulmuş nabız** veriyordu.
+Yeni ölçütler: `pulse_periodicity` (vuruş periyodunda otokorelasyon ≈ sinyal/(sinyal+gürültü); yalnızca
+gürültüde 0.1–0.2) ve `pulse_perfusion_index` = PI·√periyodiklik. `weak_signal`: pulse PI < 0.002 veya
+periyodiklik < 0.3. Aynı zayıf nabız artık temiz ve gürültülü kayıtta aynı pulse PI'yi verir (±%15).
+PI bandı 0.7–3.5 Hz'den 0.7–8 Hz'e genişledi: dar bant yüksek nabızda dalga harmoniklerini kesip PI'yi
+180 bpm'de 55 bpm'dekinin ~%55'ine düşürüyordu (şimdi ~%75). Alt kenar 0.7 Hz kaldı ki hızlı solunum
+(≤ 0.6 Hz) PI'ye karışmasın. Kod ve şema değişmedi (`metrics` açık sözlük), `pipeline_version` 0.3.0.
+Eşikler yine **yalnızca sentetik veriyle** seçildi; ilk gerçek oturumlarda ayarlanacak.
+
+## 2026-11-23 · A · İlk gerçek oturumlar ertelendi: kart yok
+Hafta 5'in ikinci maddesi donanım gerektiriyor; ESP32-S3 ve sensörler henüz elde değil, `hardware_log.md`'de
+derlemeden başka deneme yok. Kalite kapısı ve referans kıyas aracı gerçek veriyi bekliyor; kart gelince sıra:
+sensör test sketch'leri → `link_check` → protokole göre ilk oturumlar → `compare_reference.py`.
+
+## 2026-12-07 · A · Hafta 6'nın "daha çok oturum"u sentetik kohortla
+Kart hâlâ yok. Gerçek oturum yerine `simulator/make_sessions.py` protokoldeki oturumları (R ×2, M, F) ve
+yalnızca sentetik bir "zayıf temas" oturumunu sanal katılımcılar için DB'ye yazar. Her katılımcının kendi
+fizyolojisi ve sensör gürültüsü var ki katılımcıya göre ayırma anlamlı olsun. Kodlar protokolde ekip/sentetik
+için ayrılan S900–S999 aralığına zorlanır, `source=synthetic`; R oturumlarına eklenen referans değerleri
+cihaz adında "gerçek cihaz değil" taşır. Gerçek veri yerine geçmez; ML sonucu olarak raporlanmaz.
+
+## 2026-12-07 · A · ML satırı 20 s pencere, etiket oturum notundan
+Oturum başına tek satır 12 katılımcıda 60 örnek verirdi; 20 s/10 s kaydırmalı pencere 408 verir. 20 s kalite
+kapısının analiz alt sınırı; solunum (30 s ister) bu yüzden özelliklerde yok. Etiket notlardaki `task=`
+alanından (26 Ekim kararı: notlar `anahtar=değer`), pencere düzeyinde elle etiket yok; M oturumundaki
+hareketsiz pencereler gürültülü etiket olarak kalır. Özellikler kapının kararını değil ham ölçütlerini
+taşır. Pencereler aynı oturumdan geldiği için ayırma `split_by_subject` ile katılımcıya göre.
+
+## 2026-12-07 · A · Bulgu: sentetik veride ML kurala bir şey katamaz
+Aynı kohortta kural tabanlı kapı 60 oturumun hepsinde görevle uyuştu. Sentetik bozulmalar kuralların
+varsayımlarıyla (DC düşer, IMU oynar, periyodiklik kaybolur) üretildiği için beklenen sonuç. ML'in katkısı
+(kuralın kaçırdığı veya yanlış reddettiği oturumlar) ancak gerçek oturumlarla ölçülebilir; Hafta 7'nin
+referans kıyas verisiyle birlikte toplanmalı. C'nin sınıflandırıcısı bu CSV biçimini kullanabilir.
+
+## 2026-12-07 · A · B'nin gRPC sunucusu kontrol edildi; geçit hâlâ öneri proto'sunda
+`b/week1-sensor-proto` 5 Aralık'ta `services/grpc/server.js` ve `db/schema.sql` aldı. `proto/sensor.proto`
+14 Kasım'dan beri aynı ve hâlâ derlenmiyor (`@grpc/proto-loader`: `duplicate name 'StreamResponse'`);
+sunucu bu dosyayı yüklediği için başlamaz. Sunucu mesajları yalnızca log'a basıyor, DB'ye yazmıyor;
+`Olcum` tablosu ham PPG değil bpm/spo2 sütunları taşıyor. Geçit değişmedi; bulgular
+`docs/sensor_proto_review.md`'de duruyor, A'nın H6 Trello kartına yazıldı. Veri hattı kapısı açık.
+
+## 2026-12-13 · A · Geçit B'nin proto'suna ikinci çıkışla bağlandı (`--ingest`)
+B 12 Aralık'ta `sensor.proto`'yu yeniden yazdı. Dosya artık derleniyor ama `SensorIngest.StoreMeasurement`
+tek çağrılı (unary) ve yalnızca türetilmiş değer taşıyor (bpm, spo2, rms, °C, ivme). Ham PPG taşımıyor.
+Sözleşmenin sahibi B olduğu için proto'ya dokunulmadı. Geçit ikinci bir çıkış aldı: `--ingest` her 1 s'de
+hareket, sıcaklık ve ses RMS'i yollar. Nabız ve SpO2 analizden sonra `tools/store_analysis.js` ile yazılır
+(`retry` ise hiçbir şey yazılmaz). A'nın ham akış önerisi (`--grpc`) analiz servisi için kalıyor.
+Testler B'nin proto'sunun kopyasıyla (`proto/sensor_b.proto`, @45d5255) çalışıyor. B'nin dalı main'e
+girince kopya silinir.
+
+## 2026-12-13 · A · Entegrasyon testi geçici PostgreSQL ile yapıldı; veri hattı kapısı simülatörle geçti
+Makinede PostgreSQL yok. Depo dışında `embedded-postgres` ile PostgreSQL 19 açıldı; B'nin şema, nesne ve üç
+servisi değiştirilmeden çalıştırıldı. Simülatör → geçit → gRPC → DB → analiz → API → triyaj zinciri çalıştı.
+B'nin dalında iki engelleyici eksik var: `services/db.js` yok, `services/grpc/package.json` boş. Ayrıca
+analist rolü `subject_code` görebiliyor (maskeleme sızıntısı). Ayrıntı ve B/C'ye bulgular:
+`docs/integration_check.md`. Otomatik teste çevrilmedi; DB ve servisler depoda çalışır durumda değil.
+
+## 2026-12-13 · A · Hafta 7'nin referans kıyası yine sentetik; Hafta 8 belgeleri yazıldı
+Kart hâlâ yok. `compare_reference.py` sentetik kohortta uçtan uca çalıştırıldı: 24 oturum, 12 katılımcı,
+nabız OMH 0.82 bpm. Bu, aracın çalıştığını gösterir; doğruluk kanıtı değildir. Doğrulama sonuçları ve
+sınırlılıklar `docs/validation.md`'de, sunum taslağı `docs/presentation_a.md`'de.
