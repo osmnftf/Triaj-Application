@@ -1,6 +1,6 @@
 // B'nin servisine çıkış: SensorIngest.StoreMeasurement (unary, her çağrı bir `measurement` satırı).
 //
-// B'nin sensor.proto'su (b/week1-sensor-proto @ 45d5255) ham örnek taşımaz, yalnızca türetilmiş değer taşır.
+// B'nin sensor.proto'su (depo kökü, proto/sensor.proto) ham örnek taşımaz, yalnızca türetilmiş değer taşır.
 // Geçit her pencerede (varsayılan 1 s) kendi hesaplayabildiklerini yollar: ivme ortalaması (Motion),
 // deri sıcaklığı medyanı (Temperature), ses RMS'i (AudioLevel). Nabız ve SpO2 geçitte bilinmez; onları
 // analiz sonucundan tools/store_analysis.js yazar. Ham PPG DB'ye gitmez (bkz. docs/integration_check.md).
@@ -13,7 +13,8 @@ import protoLoader from '@grpc/proto-loader';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const INGEST_PROTO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'proto', 'sensor_b.proto');
+// Depo kökündeki B'nin sözleşmesi (proto/sensor.proto); kopya tutulmaz.
+export const INGEST_PROTO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'proto', 'sensor.proto');
 
 const WINDOW_MS = 1000;
 const MAX_IN_FLIGHT = 16;

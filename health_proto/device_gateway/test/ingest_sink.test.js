@@ -86,7 +86,7 @@ const result = (over = {}) => ({
   ...over,
 });
 
-test('analysisToRequests: nabız+SpO2 ve sıcaklık; retry ve eksik SpO2 atlanır', () => {
+test('analysisToRequests: nabız+SpO2 ve sıcaklık; retry atlanır, SpO2 olmadan nabız yazılır', () => {
   const ids = { sessionId: SESSION, subjectCode: 'S900' };
   const ok = analysisToRequests(result(), ids);
   assert.deepEqual(ok.requests.map((r) => Object.keys(r).at(-1)), ['heart_rate', 'temperature']);
@@ -99,8 +99,8 @@ test('analysisToRequests: nabız+SpO2 ve sıcaklık; retry ve eksik SpO2 atlanı
   assert.match(retry.skipped[0], /retry \(motion\)/);
 
   const noSpo2 = analysisToRequests(result({ vitals: { heart_rate: { value: 70 }, spo2: { value: null } } }), ids);
-  assert.deepEqual(noSpo2.requests, []);
-  assert.match(noSpo2.skipped[0], /SpO2 yok/);
+  assert.deepEqual(noSpo2.requests[0].heart_rate, { bpm: 70 });
+  assert.match(noSpo2.skipped[0], /spo2: değer yok/);
 
   assert.equal(analysisToRequests(result(), { ...ids, timestampMs: 42 }).requests[0].timestamp_ms, '42');
 });
@@ -114,4 +114,14 @@ test('storeRequests: analiz sonucu sahte servise yazılır', async () => {
   assert.ok(replies.every((r) => r.success));
   assert.deepEqual(got.map((d) => d.payload), ['heart_rate', 'temperature']);
   assert.equal(got[0].heart_rate.bpm, 72.3);
+});
+
+test('storeRequests: SpO2 gönderilmezse sunucu alanı boş görür (0 değil)', async () => {
+  const got = [];
+  const { server, port } = await startMockIngest({ onRequest: (d) => got.push(d) });
+  const { requests } = analysisToRequests(result({ vitals: { heart_rate: { value: 70 } } }), { sessionId: SESSION });
+  await storeRequests(`127.0.0.1:${port}`, requests);
+  await shutdown(server);
+  assert.equal(got[0].heart_rate.bpm, 70);
+  assert.equal(got[0].heart_rate._spo2, undefined);
 });

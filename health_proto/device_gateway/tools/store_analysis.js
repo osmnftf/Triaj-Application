@@ -6,9 +6,8 @@
 //   python analysis/analyze.py --stream data/s.bin > data/s.json
 //   node device_gateway/tools/store_analysis.js --ingest 127.0.0.1:50051 --session <UUID> --subject S900 data/s.json
 //
-// `quality.status = retry` ise hiçbir şey yazılmaz (kalite kapısı: yorum yok, değer yok). SpO2 yoksa nabız da
-// yazılamaz: B'nin proto'sunda alanlar proto3 `double`, boş değer 0 olarak gider ve `measurement.spo2`
-// CHECK'i (50–100) satırı reddeder. Bu durumda atlanır ve nedeni yazılır (bkz. docs/integration_check.md).
+// `quality.status = retry` ise hiçbir şey yazılmaz (kalite kapısı: yorum yok, değer yok). SpO2 yoksa nabız
+// tek başına yazılır: proto'da `spo2` artık `optional`, gönderilmeyince DB'ye NULL girer.
 
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -29,9 +28,9 @@ export function analysisToRequests(result, { sessionId, subjectCode = '', timest
   const v = result.vitals ?? {};
   const hr = v.heart_rate?.value;
   const spo2 = v.spo2?.value;
-  if (hr != null && spo2 != null) requests.push({ ...base, heart_rate: { bpm: hr, spo2 } });
-  else if (hr != null) skipped.push('heart_rate: SpO2 yok; proto boş değer taşıyamıyor (0 → DB CHECK reddeder)');
+  if (hr != null) requests.push({ ...base, heart_rate: spo2 != null ? { bpm: hr, spo2 } : { bpm: hr } });
   else skipped.push('heart_rate: değer yok');
+  if (hr != null && spo2 == null) skipped.push('spo2: değer yok (nabız SpO2 olmadan yazıldı)');
   const temp = v.skin_temperature?.value;
   if (temp != null) requests.push({ ...base, temperature: { celsius: temp } });
   else skipped.push('skin_temperature: değer yok');

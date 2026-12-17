@@ -19,7 +19,6 @@ ESP32 / simülatör ──seri/TCP──▶ frames.js ──▶ messages.js ─�
 | `src/ingest_sink.js` | B'nin `SensorIngest.StoreMeasurement` çıkışı: 1 s pencerede ivme ortalaması, sıcaklık medyanı, ses RMS |
 | `src/cli.js` | Komut satırı, kaynağa yeniden bağlanma |
 | `proto/sensor_proposal.proto` | `sensor.proto` için **öneri** (karar B'nin; bkz. [`../docs/sensor_proto_review.md`](../docs/sensor_proto_review.md)) |
-| `proto/sensor_b.proto` | B'nin `proto/sensor.proto` kopyası (@45d5255); B'nin dalı main'e girince silinir |
 | `tools/mock_sensor_service.js` | **Sahte** `SensorService`: akışı sayar, kaydetmez. Asıl servis B'nin |
 | `tools/mock_ingest_service.js` | **Sahte** `SensorIngest`: istekleri sayar, kaydetmez |
 | `tools/store_analysis.js` | Analiz sonucunu (nabız + SpO2, deri sıcaklığı) `StoreMeasurement` ile yazar; `retry` ise yazmaz |
@@ -49,7 +48,7 @@ node device_gateway/src/cli.js --port COM5 --grpc 127.0.0.1:50051 --no-audio
 
 Seçenekler: `--grpc HOST:PORT` (gRPC çıkışı), `--proto DOSYA` (varsayılan öneri proto; B'nin dosyası
 sabitlenince `--proto ../../proto/sensor.proto`), `--ingest HOST:PORT` (B'nin `SensorIngest`'i; `--session` UUID zorunlu, `--subject` anonim kod,
-`--ingest-proto DOSYA` varsayılan `proto/sensor_b.proto`), `--out FILE|-` (JSONL; `--grpc`/`--ingest` yoksa varsayılan stdout,
+`--ingest-proto DOSYA` varsayılan depo kökündeki `proto/sensor.proto`), `--out FILE|-` (JSONL; `--grpc`/`--ingest` yoksa varsayılan stdout,
 `--grpc` ile birlikte verilirse ikisine de yazılır), `--session ID`, `--no-audio`, `--reconnect`
 (kart çıkarılıp takılırsa veya simülatör yeniden başlarsa bağlanır), `--duration S`, `--baud`.
 Her 5 s'de stderr'e sayaç özeti basılır; gRPC'de `written`, `dropped_audio`, `dropped_other`,
