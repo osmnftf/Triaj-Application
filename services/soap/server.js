@@ -46,9 +46,11 @@ const service = {
   }
 };
 
-const wsdl = fs.readFileSync(path.join(__dirname, "../../wsdl/session.wsdl"), "utf8");
-const server = http.createServer((req,res) => res.end("SOAP SessionService"));
 const port = Number(process.env.SOAP_PORT || 8001);
+// WSDL'deki soap:address 8001'e sabit; istemciler doğru porta gitsin diye çalışılan port yazılır.
+const wsdl = fs.readFileSync(path.join(__dirname, "../../wsdl/session.wsdl"), "utf8")
+  .replace(/location="http:\/\/localhost:\d+\/session"/, `location="http://localhost:${port}/session"`);
+const server = http.createServer((req,res) => res.end("SOAP SessionService"));
 server.listen(port, () => {
   soap.listen(server, "/session", service, wsdl);
   console.log(`SOAP servisi http://localhost:${port}/session?wsdl`);

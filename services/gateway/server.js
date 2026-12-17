@@ -2,7 +2,12 @@ require("dotenv").config();
 const express = require("express");
 const axios = require("axios");
 const db = require("../db");
-const { runTriage } = require("./orchestrator");
+const {
+  runTriage, DECISION_TO_DB, DECISION_FROM_DB, QUALITY_LABEL, QUALITY_STATUS_SCORE,
+  isAnalysisResult, analysisToAgentRequest, fallbackTriage, qualityGateTriage
+} = require("./orchestrator");
+
+const AGENT_URL = process.env.AGENT_URL || "http://127.0.0.1:8002/api/triage";
 
 const app = express();
 app.use(express.json());
@@ -32,13 +37,91 @@ app.get("/api/analyst/sessions", requireRole("analyst","admin"), async (req,res)
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+// Orkestrasyon: analiz sonucu (A, analysis_result v1.0) -> analysis_result satırı -> kalite kapısı ->
+// ajan (C, POST /api/triage) -> triage_result. Ajan yoksa yerel kurallara düşer.
+// Eski gövde ({quality, heartRate, spo2, redFlag}) hâlâ kabul edilir ve doğrudan runTriage'a gider.
 app.post("/api/triage/:sessionId", requireRole("app","admin"), async (req,res) => {
+  const sessionId = req.params.sessionId;
   try {
-    const { quality, heartRate, spo2, redFlag } = req.body;
-    const result = runTriage({ quality, heartRate, spo2, redFlag });
-    await db.query("CALL sp_save_triage($1,$2,$3)", [req.params.sessionId, result.decision, result.reason]);
-    res.status(201).json(result);
+    if (!isAnalysisResult(req.body)) {
+      const { quality, heartRate, spo2, redFlag } = req.body;
+      const result = runTriage({ quality, heartRate, spo2, redFlag });
+      await db.query("CALL sp_save_triage($1,$2,$3,$4)", [sessionId, result.decision, result.reason, "gateway_fallback"]);
+      return res.status(201).json({ ...result, sonuc: DECISION_FROM_DB[result.decision] });
+    }
+    const analysis = req.body;
+    const label = QUALITY_LABEL[analysis.quality.status];
+    if (!label) return res.status(400).json({ error: "quality.status ok, degraded veya retry olmalıdır" });
+    const a = await db.query(
+      "INSERT INTO analysis_result(session_id, quality_score, quality_label, summary) VALUES($1,NULL,$2,$3) RETURNING id",
+      [sessionId, label, analysis]
+    );
+    const analysisId = Number(a.rows[0].id);
+
+    let triage;
+    if (analysis.quality.status === "retry") {
+      triage = qualityGateTriage(analysis);              // kötü ölçümde ajana hiç sorulmaz
+    } else {
+      try {
+        const r = await axios.post(AGENT_URL, analysisToAgentRequest(analysis, { sessionId, analysisId }), { timeout: 15000 });
+        triage = r.data;
+        if (!DECISION_TO_DB[triage.sonuc]) throw new Error(`ajan geçersiz sonuç döndürdü: ${triage.sonuc}`);
+      } catch (e) {
+        console.warn(`[gateway] ajan çağrısı başarısız, yerel kurallar: ${e.message}`);
+        triage = fallbackTriage(analysis);
+      }
+    }
+    await db.query("CALL sp_save_triage($1,$2,$3,$4)", [sessionId, DECISION_TO_DB[triage.sonuc], triage.gerekce, triage.kaynak]);
+    res.status(201).json({ ...triage, analiz_id: analysisId, karar_kodu: DECISION_TO_DB[triage.sonuc] });
   } catch(e) { res.status(400).json({ error: e.message }); }
+});
+
+// Vue.js arayüzünün canlı ekranı (C'nin dataReader.js'i bu biçimi okur). :id = oturum UUID'si
+// ya da "latest" (en son başlatılan oturum).
+app.get("/api/sessions/:id/latest", requireRole("app","admin"), async (req,res) => {
+  try {
+    const s = await db.query(
+      `SELECT s.id, p.subject_code, d.device_code, c.consent_given, s.started_at
+       FROM session s JOIN participant p ON p.id=s.participant_id JOIN consent c ON c.id=s.consent_id
+       LEFT JOIN device d ON d.id=s.device_id
+       WHERE ($1='latest' OR s.id::text=$1) ORDER BY s.started_at DESC LIMIT 1`, [req.params.id]
+    );
+    if (!s.rowCount) return res.status(404).json({ error: "Oturum bulunamadı" });
+    const sess = s.rows[0];
+    const [live, motion, analysis, triage, history] = await Promise.all([
+      db.query("SELECT * FROM vw_live_session WHERE session_id=$1", [sess.id]),
+      db.query(`SELECT id, motion_x, motion_y, motion_z FROM measurement WHERE session_id=$1 AND motion_x IS NOT NULL
+                ORDER BY measured_at DESC LIMIT 1`, [sess.id]),
+      db.query("SELECT id, summary, created_at FROM analysis_result WHERE session_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1", [sess.id]),
+      db.query("SELECT * FROM triage_result WHERE session_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1", [sess.id]),
+      db.query(
+        `SELECT s.id, p.subject_code, d.device_code, s.started_at, t.decision, t.reason, a.summary
+         FROM session s JOIN participant p ON p.id=s.participant_id LEFT JOIN device d ON d.id=s.device_id
+         LEFT JOIN LATERAL (SELECT decision, reason FROM triage_result WHERE session_id=s.id ORDER BY created_at DESC, id DESC LIMIT 1) t ON TRUE
+         LEFT JOIN LATERAL (SELECT summary FROM analysis_result WHERE session_id=s.id ORDER BY created_at DESC, id DESC LIMIT 1) a ON TRUE
+         ORDER BY s.started_at DESC LIMIT 20`)
+    ]);
+    const l = live.rows[0] || {}, m = motion.rows[0] || {}, an = analysis.rows[0], tr = triage.rows[0];
+    const num = (x) => (x == null ? null : Number(x));
+    const score = (summary) => (summary ? QUALITY_STATUS_SCORE[summary.quality?.status] ?? null : null);
+    const toUtc = (d) => (d ? new Date(d).toISOString() : null);
+
+    res.json({
+      oturum: { oturum_id: sess.id, anonim_kod: sess.subject_code, cihaz_ad: sess.device_code,
+        onay_durum: sess.consent_given, baslangic: toUtc(sess.started_at) },
+      olcum: { olcum_id: m.id ? Number(m.id) : null, oturum_id: sess.id, nabiz: num(l.heart_rate_bpm), spo2: num(l.spo2),
+        sicaklik: num(l.temperature_c), accel_x: num(m.motion_x), accel_y: num(m.motion_y), accel_z: num(m.motion_z),
+        motion_detected: Boolean(an && an.summary.motion?.fraction_moving > 0), olcum_zaman: toUtc(l.measured_at) },
+      analiz_sonucu: an ? { analiz_id: Number(an.id), oturum_id: sess.id, kalite_skoru: score(an.summary),
+        aciklama: an.summary.quality?.message || (an.summary.quality?.reasons || []).map((r) => r.code).join(", ") || "Sinyal kalitesi yeterli.",
+        analiz_zaman: toUtc(an.created_at) } : null,
+      triyaj_sonucu: tr ? { triyaj_id: Number(tr.id), analiz_id: an ? Number(an.id) : null, sonuc: DECISION_FROM_DB[tr.decision],
+        gerekce: tr.reason, sonuc_zaman: toUtc(tr.created_at), kaynak: tr.source || "rule_engine", tetiklenen_kurallar: [] } : null,
+      gecmis_oturumlar: history.rows.map((h) => ({ oturum_id: h.id, anonim_kod: h.subject_code, cihaz_ad: h.device_code,
+        baslangic: toUtc(h.started_at), kalite_skoru: score(h.summary), sonuc: h.decision ? DECISION_FROM_DB[h.decision] : null,
+        gerekce: h.reason, referans_kiyas: [] }))
+    });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // Hazır API örneği: Open-Meteo hava kalitesi. İstek koordinat ister.
@@ -50,7 +133,7 @@ app.get("/api/external/air-quality", async (req,res) => {
   try {
     const url = process.env.AIR_QUALITY_BASE_URL || "https://air-quality-api.open-meteo.com/v1/air-quality";
     const response = await axios.get(url, {
-      params: { latitude, longitude, hourly: "pm10,pm2_5, nitrogen_dioxide", forecast_days: 1 },
+      params: { latitude, longitude, hourly: "pm10,pm2_5,nitrogen_dioxide", forecast_days: 1 },
       timeout: 8000
     });
     res.json({ provider: "Open-Meteo Air Quality", data: response.data });

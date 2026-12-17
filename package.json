@@ -4,12 +4,12 @@
   "private": true,
   "description": "gRPC, SOAP, API geçidi ve PostgreSQL",
   "scripts": {
-    "grpc": "node src/grpc/server.js",
-    "gateway": "node src/gateway/server.js",
-    "soap": "node src/soap/server.js",
-    "dev": "node src/gateway/server.js",
+    "grpc": "node services/grpc/server.js",
+    "gateway": "node services/gateway/server.js",
+    "soap": "node services/soap/server.js",
+    "dev": "node services/gateway/server.js",
     "db:init": "node scripts/init-db.js",
-    "test": "node --test"
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.13.4",

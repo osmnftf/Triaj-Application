@@ -82,3 +82,8 @@ CREATE INDEX IF NOT EXISTS idx_measurement_session_time ON measurement(session_i
 CREATE INDEX IF NOT EXISTS idx_session_participant_started ON session(participant_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS idx_triage_session_created ON triage_result(session_id, created_at DESC);
 
+
+-- Triyaj kararının kaynağı (kalite kapısı / kural motoru / LLM ajanı / geçit yedeği).
+-- ALTER ile eklendi: var olan veritabanlarında da npm run db:init tekrar çalıştırılınca gelir.
+ALTER TABLE triage_result ADD COLUMN IF NOT EXISTS source VARCHAR(20)
+  CHECK (source IS NULL OR source IN ('quality_gate','rule_engine','llm_agent','gateway_fallback'));

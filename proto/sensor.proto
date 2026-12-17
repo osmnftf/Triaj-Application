@@ -18,7 +18,7 @@ message SensorData {
 
 message HeartRate {
   double bpm = 1;
-  double spo2 = 2;
+  optional double spo2 = 2;   // SpO2 bilinmeyebilir; boş gelirse DB'ye NULL yazılır
 }
 
 message AudioLevel {

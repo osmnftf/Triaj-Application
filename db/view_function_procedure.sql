@@ -39,27 +39,34 @@ BEGIN
 END;
 $$;
 
+-- Eski 3 parametreli sürüm silinir; yoksa varsayılanlı 4 parametreli sürümle CALL belirsizleşir.
+DROP PROCEDURE IF EXISTS sp_save_triage(UUID, VARCHAR, TEXT);
 CREATE OR REPLACE PROCEDURE sp_save_triage(
-  p_session_id UUID, p_decision VARCHAR, p_reason TEXT
+  p_session_id UUID, p_decision VARCHAR, p_reason TEXT, p_source VARCHAR DEFAULT NULL
 )
 LANGUAGE plpgsql AS $$
 BEGIN
   IF p_decision NOT IN ('normal','monitor','seek_care','remeasure') THEN
     RAISE EXCEPTION 'Geçersiz triyaj kararı';
   END IF;
-  INSERT INTO triage_result(session_id, decision, reason)
-    VALUES(p_session_id, p_decision, p_reason);
+  INSERT INTO triage_result(session_id, decision, reason, source)
+    VALUES(p_session_id, p_decision, p_reason, p_source);
 END;
 $$;
 
+-- Her gRPC isteği tek bir sensör türü taşıdığı için satırların çoğu tek sütun dolu;
+-- bu yüzden her değer için o sütunun en son dolu olduğu satır alınır.
 CREATE OR REPLACE VIEW vw_live_session AS
 SELECT s.id AS session_id, p.subject_code, s.status, s.started_at,
-       m.measured_at, m.heart_rate_bpm, m.spo2, m.temperature_c
+       (SELECT max(measured_at) FROM measurement mm WHERE mm.session_id=s.id) AS measured_at,
+       (SELECT heart_rate_bpm FROM measurement mm WHERE mm.session_id=s.id AND heart_rate_bpm IS NOT NULL
+         ORDER BY measured_at DESC LIMIT 1) AS heart_rate_bpm,
+       (SELECT spo2 FROM measurement mm WHERE mm.session_id=s.id AND spo2 IS NOT NULL
+         ORDER BY measured_at DESC LIMIT 1) AS spo2,
+       (SELECT temperature_c FROM measurement mm WHERE mm.session_id=s.id AND temperature_c IS NOT NULL
+         ORDER BY measured_at DESC LIMIT 1) AS temperature_c
 FROM session s JOIN participant p ON p.id=s.participant_id
-LEFT JOIN LATERAL (
-  SELECT * FROM measurement mm WHERE mm.session_id=s.id
-  ORDER BY measured_at DESC LIMIT 1
-) m ON TRUE WHERE s.status='active';
+WHERE s.status='active';
 
 CREATE OR REPLACE VIEW vw_session_summary AS
 SELECT s.id AS session_id, p.subject_code, s.started_at, s.ended_at,
@@ -89,7 +96,10 @@ SELECT s.id AS session_id, 'MASKELI'::text AS participant,
        a.quality_score, a.quality_label
 FROM session s
 LEFT JOIN measurement m ON m.session_id=s.id
-LEFT JOIN analysis_result a ON a.session_id=s.id;
+LEFT JOIN LATERAL (
+  SELECT quality_score, quality_label FROM analysis_result aa WHERE aa.session_id=s.id
+  ORDER BY created_at DESC, id DESC LIMIT 1
+) a ON TRUE;
 
 DO $$ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_role') THEN CREATE ROLE app_role NOLOGIN; END IF;
@@ -98,6 +108,8 @@ DO $$ BEGIN
 END $$;
 GRANT SELECT, INSERT, UPDATE ON participant, device, consent, session, measurement,
  reference_measurement, audio_record, analysis_result, triage_result TO app_role;
-GRANT SELECT ON vw_analyst_masked, vw_session_summary, vw_triage_history TO analyst_role;
+-- Analist yalnızca maskeli görünümü görür; diğer view'lar subject_code içerir.
+REVOKE ALL ON vw_session_summary, vw_triage_history, vw_live_session, vw_reference_difference FROM analyst_role;
+GRANT SELECT ON vw_analyst_masked TO analyst_role;
 REVOKE ALL ON participant, consent FROM analyst_role;
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO admin_role;

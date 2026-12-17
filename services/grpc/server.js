@@ -13,11 +13,12 @@ const proto = grpc.loadPackageDefinition(definition).iot.sensors;
 async function storeMeasurement(call, callback) {
   const d = call.request;
   try {
-    if (!d.session_id || !d.timestamp_ms) throw new Error("session_id ve timestamp_ms zorunludur");
+    if (!d.session_id || !(Number(d.timestamp_ms) > 0)) throw new Error("session_id ve timestamp_ms zorunludur");
     const p = d.payload;
     const values = {
       heart_rate_bpm: p === "heart_rate" ? d.heart_rate.bpm : null,
-      spo2: p === "heart_rate" ? d.heart_rate.spo2 : null,
+      // optional alan: gönderilmediyse proto varsayılanı 0 olur, onu değil NULL yazıyoruz
+      spo2: p === "heart_rate" && d.heart_rate._spo2 === "spo2" ? d.heart_rate.spo2 : null,
       temperature_c: p === "temperature" ? d.temperature.celsius : null,
       audio_rms: p === "audio" ? d.audio.rms : null,
       motion_x: p === "motion" ? d.motion.ax : null,
