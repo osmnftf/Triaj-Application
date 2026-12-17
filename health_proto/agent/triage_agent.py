@@ -19,20 +19,22 @@ from agent.validator import validate_triage_payload
 
 
 def _load_local_env() -> None:
-    """Proje kökündeki .env dosyasını harici paket gerektirmeden ortam değişkenlerine yükler."""
-    env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".env"))
-    if not os.path.exists(env_path):
-        return
-    with open(env_path, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, val = line.split("=", 1)
-            key = key.strip()
-            val = val.strip().strip('"').strip("'")
-            if key and key not in os.environ:
-                os.environ[key] = val
+    """health_proto/.env ve depo kökündeki .env dosyasını (servislerle ortak) ortam değişkenlerine yükler."""
+    here = os.path.dirname(__file__)
+    for env_path in (os.path.join(here, "..", ".env"), os.path.join(here, "..", "..", ".env")):
+        env_path = os.path.abspath(env_path)
+        if not os.path.exists(env_path):
+            continue
+        with open(env_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = val
 
 
 class TriageOrchestratorAgent:
@@ -109,23 +111,26 @@ Ajan Araç Çıktıları:
         ml_pred = tool_bundle["get_ml_risk_estimate"]["ml_output"].get("ml_prediction", "izle")
         metrics = analysis["metrics"]
 
-        nabiz = metrics.get("nabiz", "-")
-        spo2 = metrics.get("spo2", "-")
-        sicaklik = metrics.get("sicaklik", "-")
+        # Ölçülmeyen değer metne girmez (ör. deri sıcaklığı ajana vücut sıcaklığı diye gönderilmez)
+        parts = []
+        if metrics.get("nabiz") is not None:
+            parts.append(f"Nabız: {metrics['nabiz']} bpm")
+        if metrics.get("spo2") is not None:
+            parts.append(f"SpO2: %{metrics['spo2']}")
+        if metrics.get("sicaklik") is not None:
+            parts.append(f"Sıcaklık: {metrics['sicaklik']} °C")
+        bulgular = ", ".join(parts) or "ölçülen değer yok"
 
         if ml_pred == "normal":
-            gerekce = (
-                f"Nabız ({nabiz} bpm), SpO2 (%{spo2}) ve sıcaklık ({sicaklik} °C) "
-                "olağan aralıkta değerlendirildi."
-            )
+            gerekce = f"Ölçüm bulguları ({bulgular}) olağan aralıkta değerlendirildi."
         elif ml_pred == "doktora başvurun":
             gerekce = (
-                f"Ölçüm bulguları (Nabız: {nabiz} bpm, SpO2: %{spo2}, Sıcaklık: {sicaklik} °C) "
+                f"Ölçüm bulguları ({bulgular}) "
                 "dikkat gerektiriyor. Bir sağlık kuruluşuna başvurun."
             )
         else:
             gerekce = (
-                f"Ölçüm değerlerinde (Nabız: {nabiz} bpm, SpO2: %{spo2}, Sıcaklık: {sicaklik} °C) "
+                f"Ölçüm değerlerinde ({bulgular}) "
                 "sınırda sapma görüldü. Dinlenip ölçümü tekrarlayın."
             )
 
@@ -212,4 +217,4 @@ Ajan Araç Çıktıları:
             analiz_id=analiz_id,
             metrics=metrics,
             kalite_skoru=kalite_skoru,
-        )
+        )

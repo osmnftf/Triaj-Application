@@ -62,7 +62,10 @@ export function normalizeTriage(raw = {}, analysis = null) {
 export class DataReader {
   constructor(options = {}) {
     this.mode = options.mode || 'simulator';
-    this.apiBaseUrl = options.apiBaseUrl || import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+    // Varsayılan göreli adres: istek Vite proxy'si (vite.config.js) üzerinden API geçidine gider, CORS gerekmez.
+    this.apiBaseUrl = options.apiBaseUrl ?? '';
+    // Oturum UUID'si; 'latest' = geçitteki en son başlatılan oturum
+    this.sessionId = options.sessionId || import.meta.env.VITE_SESSION_ID || 'latest';
     this.intervalMs = options.intervalMs || 1200;
     this.timerId = null;
     this.simIndex = 0;
@@ -120,7 +123,7 @@ export class DataReader {
     };
   }
 
-  async fetchFromApi(sessionId = 101) {
+  async fetchFromApi(sessionId = this.sessionId) {
     const response = await fetch(`${this.apiBaseUrl}/api/sessions/${sessionId}/latest`);
     if (!response.ok) {
       throw new Error(`API Geçidi hatası: HTTP ${response.status}`);

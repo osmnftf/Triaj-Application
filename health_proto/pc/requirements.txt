@@ -3,4 +3,5 @@ scipy>=1.11
 pyserial>=3.5
 pytest>=8
 jsonschema>=4.20
+scikit-learn>=1.4   # agent/ ve analysis/ml_triage_model.py (C)
 streamlit>=1.30   # yalnızca pc/app.py (geçici prototip arayüz)

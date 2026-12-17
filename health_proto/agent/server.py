@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from analysis.quality_classifier import evaluate_measurement_quality
 from agent.triage_agent import TriageOrchestratorAgent
 
-PORT = 3000
+# 3000 B'nin API geçidinde; ajan servisi ayrı portta çalışır, arayüz geçit üzerinden gelir.
+PORT = int(os.environ.get("AGENT_PORT", "8002"))
 SCENARIO_DURATION_SEC = 10  # Her 10 saniyede bir sonraki demo senaryosuna geçer
 
 agent = TriageOrchestratorAgent()
@@ -145,6 +146,30 @@ def get_live_packet(session_id: int = 101) -> dict:
     }
 
 
+# Kalite durumu (A'nın analiz şablonu: ok/degraded/retry) → ajanın 0–1 kalite skoru. Ölçülmüş bir skor
+# değil, sabit eşlemedir (bkz. docs/decisions.md); retry kapıda kalır, ok/degraded eşiği (0.60) geçer.
+QUALITY_STATUS_SCORE = {"ok": 1.0, "degraded": 0.7, "retry": 0.0}
+
+
+def triage_from_request(body: dict) -> dict:
+    """POST /api/triage gövdesi: {oturum_id, analiz_id, metrics{nabiz,spo2,sicaklik}, kalite_skoru | quality_status}."""
+    metrics = {k: float(v) for k, v in (body.get("metrics") or {}).items()
+               if k in ("nabiz", "spo2", "sicaklik") and v is not None}
+    if body.get("kalite_skoru") is not None:
+        kalite_skoru = float(body["kalite_skoru"])
+    elif body.get("quality_status") in QUALITY_STATUS_SCORE:
+        kalite_skoru = QUALITY_STATUS_SCORE[body["quality_status"]]
+    else:
+        raise ValueError("kalite_skoru veya quality_status (ok/degraded/retry) zorunlu")
+    return agent.run(
+        oturum_id=body.get("oturum_id"),
+        analiz_id=int(body.get("analiz_id") or 1),
+        metrics=metrics,
+        kalite_skoru=kalite_skoru,
+        referans_olcum=body.get("referans_olcum"),
+    )
+
+
 class AgentBridgeHandler(BaseHTTPRequestHandler):
     def _send_json(self, status: int, data: dict):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -165,6 +190,17 @@ class AgentBridgeHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(404, {"error": "Endpoint bulunamadı"})
 
+    def do_POST(self):
+        if self.path != "/api/triage":
+            self._send_json(404, {"error": "Endpoint bulunamadı"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            self._send_json(200, triage_from_request(body))
+        except (ValueError, TypeError) as err:
+            self._send_json(400, {"error": str(err)})
+
     def log_message(self, format, *args):
         print(f"[Agent API] {args[0]}")
 
@@ -173,4 +209,4 @@ if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", PORT), AgentBridgeHandler)
     print(f"Canlı Ajan API Sunucusu çalışıyor: http://localhost:{PORT}")
     print("Durdurmak için Ctrl+C tuşlarına basın.")
-    server.serve_forever()
+    server.serve_forever()
