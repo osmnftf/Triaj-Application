@@ -1,3 +1,4 @@
+
 CREATE OR REPLACE FUNCTION fn_quality_score(p_spo2 NUMERIC, p_hr NUMERIC)
 RETURNS NUMERIC LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE
@@ -91,13 +92,42 @@ FROM session s
 LEFT JOIN measurement m ON m.session_id=s.id
 LEFT JOIN analysis_result a ON a.session_id=s.id;
 
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_role') THEN CREATE ROLE app_role NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='analyst_role') THEN CREATE ROLE analyst_role NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='admin_role') THEN CREATE ROLE admin_role NOLOGIN; END IF;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_role') THEN
+    CREATE ROLE app_role NOLOGIN;
+  END IF;
+
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'analyst_role') THEN
+    CREATE ROLE analyst_role NOLOGIN;
+  END IF;
+
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'admin_role') THEN
+    CREATE ROLE admin_role NOLOGIN;
+  END IF;
 END $$;
-GRANT SELECT, INSERT, UPDATE ON participant, device, consent, session, measurement,
- reference_measurement, audio_record, analysis_result, triage_result TO app_role;
-GRANT SELECT ON vw_analyst_masked, vw_session_summary, vw_triage_history TO analyst_role;
-REVOKE ALL ON participant, consent FROM analyst_role;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO admin_role;
+
+GRANT SELECT, INSERT, UPDATE
+ON participant, device, consent, session, measurement,
+   reference_measurement, audio_record, analysis_result, triage_result
+TO app_role;
+
+GRANT USAGE, SELECT
+ON ALL SEQUENCES IN SCHEMA public
+TO app_role;
+
+REVOKE ALL PRIVILEGES
+ON ALL TABLES IN SCHEMA public
+FROM analyst_role;
+
+GRANT SELECT
+ON vw_analyst_masked
+TO analyst_role;
+
+GRANT ALL PRIVILEGES
+ON ALL TABLES IN SCHEMA public
+TO admin_role;
+
+GRANT ALL PRIVILEGES
+ON ALL SEQUENCES IN SCHEMA public
+TO admin_role;
