@@ -6,9 +6,9 @@ Sahibi: **A** (geçit) · Karar veren: **B** (`sensor.proto` sahibi) · Durum: *
 Cihaz geçidi seri çerçeveleri ([`serial_protocol.md`](serial_protocol.md)) aşağıdaki düz mesajlara
 çevirir. Mesajlar JSONL olarak yazılabilir (`--out`) veya gRPC ile `SensorService.StreamSensorData`
 akışına gönderilir (`--grpc`). gRPC eşlemesi
-[`../device_gateway/proto/sensor_proposal.proto`](../device_gateway/proto/sensor_proposal.proto) dosyasındadır;
-B'nin `proto/sensor.proto` dosyasıyla farkı ve gerekçesi: [`sensor_proto_review.md`](sensor_proto_review.md).
-Alan adları öneridir — `sensor.proto` farklı karar verirse geçit ona uyar, bu belge güncellenir.
+[`../../proto/sensor_raw.proto`](../../proto/sensor_raw.proto) dosyasındadır (paket `iot.sensors.raw`).
+B'nin `proto/sensor.proto` dosyası (paket `iot.sensors`, `--ingest`) ayrı sözleşmedir; farkı ve gerekçesi:
+[`sensor_proto_review.md`](sensor_proto_review.md).
 
 ## Ortak alanlar
 

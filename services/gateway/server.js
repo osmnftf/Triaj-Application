@@ -142,5 +142,8 @@ app.get("/api/external/air-quality", async (req,res) => {
 
 app.use((err,req,res,next) => res.status(500).json({ error: "Beklenmeyen sunucu hatası" }));
 
-const port = Number(process.env.PORT || 3000);
-app.listen(port, () => console.log(`API gateway http://localhost:${port}`));
+if (require.main === module) {
+  const port = Number(process.env.PORT || 3000);
+  app.listen(port, () => console.log(`API gateway http://localhost:${port}`));
+}
+module.exports = { app };

@@ -18,7 +18,7 @@ ESP32 / simülatör ──seri/TCP──▶ frames.js ──▶ messages.js ─�
 | `src/grpc_sink.js` | gRPC çıkışı: mesaj → `SensorData`, client-streaming, yeniden bağlanma, geri basınç |
 | `src/ingest_sink.js` | B'nin `SensorIngest.StoreMeasurement` çıkışı: 1 s pencerede ivme ortalaması, sıcaklık medyanı, ses RMS |
 | `src/cli.js` | Komut satırı, kaynağa yeniden bağlanma |
-| `proto/sensor_proposal.proto` | `sensor.proto` için **öneri** (karar B'nin; bkz. [`../docs/sensor_proto_review.md`](../docs/sensor_proto_review.md)) |
+| `../../proto/sensor_raw.proto` | A'nın ham akış sözleşmesi (`iot.sensors.raw`, `--grpc`). B'nin `sensor.proto`'su ayrı paket (`--ingest`); ikisinin uyumu kökte `test/proto_contract.test.js` |
 | `tools/mock_sensor_service.js` | **Sahte** `SensorService`: akışı sayar, kaydetmez. Asıl servis B'nin |
 | `tools/mock_ingest_service.js` | **Sahte** `SensorIngest`: istekleri sayar, kaydetmez |
 | `tools/store_analysis.js` | Analiz sonucunu (nabız + SpO2, deri sıcaklığı) `StoreMeasurement` ile yazar; `retry` ise yazmaz |

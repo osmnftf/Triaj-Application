@@ -35,8 +35,18 @@ cd health_proto/ui && npm install && npm run dev   # arayüz :5173 (API modu: "A
 ## Testler
 
 ```bash
-npm test                                         # servisler (B)
+npm test                                         # servisler (B) + A–B gRPC sözleşme testi; DB testleri TEST_DATABASE_URL ister
+npm run test:db                                  # DB testleri; TEST_DATABASE_URL yoksa BAŞARISIZ olur (atlanmaz)
 cd health_proto && python -m pytest -q           # sinyal işleme, analiz, ajan
 cd health_proto/device_gateway && npm test       # cihaz geçidi
 cd health_proto/ui && npx vitest run             # arayüz
+npm run test:all                                 # hepsi (önce geçit ve arayüzde npm ci)
 ```
+
+DB testleri ayrı, silinebilir bir veritabanı ister (`TEST_DATABASE_URL=postgres://.../health_proto_test`);
+şemayı kurar, yetkileri sıfırlar ve test satırları yazar. GitHub Actions (`.github/workflows/test.yml`) her
+push'ta PostgreSQL servisiyle hepsini çalıştırır; orada `TEST_DATABASE_URL` yoksa test başarısız olur.
+
+Yetkiler: `npm run db:check-grants` `DATABASE_URL`'deki veritabanının rol izinlerini
+[`db/grants_expected.json`](db/grants_expected.json) ile karşılaştırır, fark varsa listeler ve 1 ile çıkar.
+`npm run db:init` yetkileri önce sıfırlar, sonra verir; canlı DB'yi depodaki SQL ile eşitler.

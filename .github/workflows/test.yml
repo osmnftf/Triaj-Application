@@ -1,0 +1,47 @@
+# Tüm testler, DB testleri dahil (atlanmaz: CI'da TEST_DATABASE_URL yoksa db.test.js başarısız olur).
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: health_proto_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/health_proto_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Servisler (B), A–B sözleşmesi ve DB
+        run: |
+          npm ci
+          npm --prefix health_proto/device_gateway ci
+          npm test
+          npm run test:db
+      - name: Cihaz geçidi (A)
+        run: npm --prefix health_proto/device_gateway test
+      - name: Arayüz (C)
+        run: |
+          npm --prefix health_proto/ui install
+          npm --prefix health_proto/ui test
+      - name: Sinyal işleme, analiz, ajan
+        working-directory: health_proto
+        run: |
+          pip install -r pc/requirements.txt
+          python -m pytest -q

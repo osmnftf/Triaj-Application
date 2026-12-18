@@ -1,7 +1,7 @@
 // gRPC çıkışı: geçit mesajlarını SensorService.StreamSensorData akışına yazar (client-streaming).
 //
-// Proto dosyası çalışma anında yüklenir (`--proto`); varsayılan A'nın önerisidir
-// (proto/sensor_proposal.proto), B'nin sensor.proto'su sabitlenince ona geçilir.
+// Proto dosyası çalışma anında yüklenir (`--proto`); varsayılan depo kökündeki A'nın ham akış sözleşmesidir
+// (proto/sensor_raw.proto, paket iot.sensors.raw). B'nin sensor.proto'su ayrı pakettir, bkz. ingest_sink.js.
 //
 // Servis yoksa veya akış koparsa geçit durmaz: mesajlar sayılarak atılır, en erken RETRY_MS sonra
 // yeni akış açılır ve ilk olarak son device_info yeniden gönderilir (servis örnekleme hızlarını bilsin).
@@ -12,14 +12,14 @@ import { fileURLToPath } from 'node:url';
 import grpc from '@grpc/grpc-js';
 import protoLoader from '@grpc/proto-loader';
 
-export const DEFAULT_PROTO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'proto', 'sensor_proposal.proto');
+export const DEFAULT_PROTO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'proto', 'sensor_raw.proto');
 
 const RETRY_MS = 1000;
 const CLOSE_TIMEOUT_MS = 5000;
 
 export function loadSensorService(protoPath = DEFAULT_PROTO) {
   const def = protoLoader.loadSync(protoPath, { keepCase: true, longs: Number, defaults: true, oneofs: true });
-  return grpc.loadPackageDefinition(def).iot.sensors.SensorService;
+  return grpc.loadPackageDefinition(def).iot.sensors.raw.SensorService;
 }
 
 // Geçit mesajı (messages.js) → SensorData. Proto'ya bağımlı tek yer burasıdır.

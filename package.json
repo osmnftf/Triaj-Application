@@ -9,7 +9,10 @@
     "soap": "node services/soap/server.js",
     "dev": "node services/gateway/server.js",
     "db:init": "node scripts/init-db.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "db:check-grants": "node scripts/check-grants.js",
+    "test:db": "node --test test/db.test.js",
+    "test:all": "npm test && npm --prefix health_proto/device_gateway test && npm --prefix health_proto/ui test && cd health_proto && python -m pytest -q"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.13.4",

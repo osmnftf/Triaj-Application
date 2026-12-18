@@ -38,14 +38,21 @@ async function storeMeasurement(call, callback) {
   }
 }
 
-function main() {
+function createServer() {
   const server = new grpc.Server();
   server.addService(proto.SensorIngest.service, { StoreMeasurement: storeMeasurement });
+  return server;
+}
+
+function main() {
+  const server = createServer();
   const address = process.env.GRPC_HOST || "0.0.0.0:50051";
   server.bindAsync(address, grpc.ServerCredentials.createInsecure(), (err, port) => {
     if (err) throw err;
     console.log(`gRPC SensorIngest ${address} üzerinde çalışıyor (port ${port})`);
-    server.start();
   });
 }
-main();
+
+// Testler sunucuyu kendi portunda açar (test/proto_contract.test.js); doğrudan çalıştırılınca dinler.
+if (require.main === module) main();
+module.exports = { protoPath, storeMeasurement, createServer };

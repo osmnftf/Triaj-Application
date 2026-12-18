@@ -3,9 +3,9 @@
 Yazan: **A** (cihaz geçidi sahibi, `sensor.proto` tüketicisi) · Karar veren: **B** · Tarih: 2026-11-14
 
 İncelenen sürüm: `origin/b/week1-sensor-proto` dalı, `b080da4` ("Sensor.proto düzenlemesi").
-Karşı öneri: [`../device_gateway/proto/sensor_proposal.proto`](../device_gateway/proto/sensor_proposal.proto) —
-geçidin gRPC çıkışı şimdilik bununla çalışıyor ve testli. Karar B'nindir; B'nin dosyası sabitlenince geçit
-ona uyar (`--proto`), öneri dosyası silinir.
+Karşı öneri: [`../../proto/sensor_raw.proto`](../../proto/sensor_raw.proto) — **2026-12-18 güncellemesi:** öneri
+silinmedi, ham akış sözleşmesi olarak `proto/` altına taşındı ve kendi paketini aldı (`iot.sensors.raw`).
+B'nin `sensor.proto`'su DB'ye yazan sözleşme olarak kaldı; ayrıntı `decisions.md` (2026-12-18).
 
 ## Bulgular
 

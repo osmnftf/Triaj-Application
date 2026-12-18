@@ -106,10 +106,29 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='analyst_role') THEN CREATE ROLE analyst_role NOLOGIN; END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='admin_role') THEN CREATE ROLE admin_role NOLOGIN; END IF;
 END $$;
+-- Yetkiler önce sıfırlanır, sonra verilir. Böylece dosya her çalıştırıldığında canlı veritabanı aynı
+-- matrise gelir; eski bir sürümden (ör. teslim ZIP'i) kalan fazla izin silinir. Matris ve kontrolü:
+-- db/grants_expected.json, npm run db:check-grants.
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM app_role, analyst_role, admin_role;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM app_role, analyst_role, admin_role;
+-- Rutinler adıyla: ALL ROUTINES pgcrypto'nun fonksiyonlarını da (gen_random_uuid) kapsar.
+REVOKE ALL ON FUNCTION fn_quality_score, fn_reference_deviation FROM PUBLIC, app_role, analyst_role, admin_role;
+REVOKE ALL ON PROCEDURE sp_start_session, sp_save_triage FROM PUBLIC, app_role, analyst_role, admin_role;
+GRANT USAGE ON SCHEMA public TO app_role, analyst_role, admin_role;
+
+-- Uygulama: tablolar (silme yok), BIGSERIAL sayaçları, view'lar, prosedür ve fonksiyonlar.
 GRANT SELECT, INSERT, UPDATE ON participant, device, consent, session, measurement,
  reference_measurement, audio_record, analysis_result, triage_result TO app_role;
--- Analist yalnızca maskeli görünümü görür; diğer view'lar subject_code içerir.
-REVOKE ALL ON vw_session_summary, vw_triage_history, vw_live_session, vw_reference_difference FROM analyst_role;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO app_role;
+GRANT SELECT ON vw_live_session, vw_session_summary, vw_reference_difference, vw_triage_history,
+ vw_analyst_masked TO app_role;
+GRANT EXECUTE ON FUNCTION fn_quality_score, fn_reference_deviation TO app_role;
+GRANT EXECUTE ON PROCEDURE sp_start_session, sp_save_triage TO app_role;
+
+-- Analist yalnızca maskeli görünümü görür; diğer view'lar ve tablolar subject_code içerir.
 GRANT SELECT ON vw_analyst_masked TO analyst_role;
-REVOKE ALL ON participant, consent FROM analyst_role;
+
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO admin_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO admin_role;
+GRANT EXECUTE ON FUNCTION fn_quality_score, fn_reference_deviation TO admin_role;
+GRANT EXECUTE ON PROCEDURE sp_start_session, sp_save_triage TO admin_role;

@@ -194,3 +194,33 @@ geçirmesine açık; ayrıntı ve doğrulama `docs/integration_check.md` sonunda
 - **`triage_result.source`** sütunu eklendi (`ALTER ... ADD COLUMN IF NOT EXISTS`), `sp_save_triage`
   isteğe bağlı 4. parametre aldı. Arayüzdeki "Kaynak" etiketi artık gerçek kaynağı gösteriyor.
 - **Portlar:** geçit 3000, SOAP 8001, ajan 8002 (eskiden 3000, çakışıyordu), gRPC 50051, arayüz 5173.
+
+## 2026-12-18 · A (entegrasyon), sahibi B · A–B sorun listesi: proto uyumu, eksik testler, SQL yetkileri
+Gelen listedeki üç A–B maddesi `fix/a-b-contract-tests-grants` dalında kapatıldı; B'nin gözden geçirmesine açık.
+
+- **gRPC .proto uyumu.** İki sözleşme vardı ve ikisi de `iot.sensors.SensorData`'yı farklı alanlarla
+  tanımlıyordu: aynı süreçte yüklenince `duplicate name 'SensorData'` (denendi). A'nın ham akış önerisi
+  `proto/sensor_raw.proto`'ya taşındı ve `iot.sensors.raw` paketini aldı; B'nin `proto/sensor.proto`'su
+  değişmedi. İkisi de artık `proto/` altında. `test/proto_contract.test.js` geçidin (A) ürettiği istekleri
+  B'nin gerçek gRPC sunucusuna yollar, her alanın B'nin proto'sunda olduğunu (bilinmeyen alan sessizce düşmesin)
+  ve değerlerin doğru sütuna gittiğini sınar.
+- **B'nin testleri eksik çalışıyordu.** Kök `npm test` yalnızca orkestratörün saf fonksiyonlarını sınıyordu;
+  gRPC, SOAP, API geçidi ve DB nesneleri hiç sınanmıyordu. Servisler artık içe aktarılabilir (sunucu yalnızca
+  doğrudan çalıştırılınca dinler; davranış aynı). Eklenenler: `test/services.test.js` (sahte DB),
+  `test/db.test.js` (gerçek PostgreSQL, `TEST_DATABASE_URL`). DB yoksa `npm test` bunları "skipped" sayar;
+  `npm run test:db` ve CI ise başarısız olur, yani sessizce atlanamaz. `.github/workflows/test.yml` her push'ta
+  PostgreSQL 16 ile dört test takımını da çalıştırır. `npm run test:all` yerelde aynısını yapar.
+- **SQL yetkileri: ZIP ile canlı DB farklı.** B'nin teslim ZIP'i (`db/001_…004_*.sql`) ve
+  `docs/DB_Raporu_PostgreSQL_Guncel.pdf` analiste üç view veriyor (ikisi `subject_code` içerir); depo 17 Aralık'ta
+  bunu yalnızca maskeli view'a indirdi. Eski blok yalnızca `GRANT` eklediği için ZIP'ten kurulmuş bir DB'de
+  `db:init` sonrası bile fazla izin kalabiliyordu. Ayrıca `app_role`'un BIGSERIAL sayaçlarında `USAGE`'ı yoktu
+  (uygulama rolüyle INSERT yapılamaz), view ve prosedür izni yoktu; analist PUBLIC varsayılanıyla prosedür
+  çalıştırabiliyordu. Yetki bloğu artık önce sıfırlar, sonra verir. Rutinler adıyla yazıldı, çünkü
+  `ALL ROUTINES` pgcrypto'nun `gen_random_uuid`'sini de kapsar. Beklenen matris `db/grants_expected.json`;
+  `npm run db:check-grants` canlı DB'yi bununla karşılaştırır ve davranışı `SET ROLE` ile dener.
+  **Denendi** (embedded-postgres 19, Windows): önceki SQL'le kurulan DB'de 25 fark bulundu, `db:init` sonrası
+  fark kalmadı. B'nin canlı DB'sinde henüz çalıştırılmadı.
+- **B'nin yapacakları:** canlı DB'de `npm run db:init` ardından `npm run db:check-grants` (çıktı 0 olmalı);
+  ZIP'i depodaki `db/` dosyalarından yeniden üretmek; raporun 9. bölümünü güncellemek (analist yalnızca
+  `vw_analyst_masked`; `app_role` view, sayaç ve rutin izinleri). Rapordaki dosya adları (`001_schema.sql` …)
+  depodakilerden (`schema.sql` …) farklı, o da düzeltilmeli.

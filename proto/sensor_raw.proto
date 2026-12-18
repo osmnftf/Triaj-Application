@@ -1,17 +1,15 @@
-// sensor.proto için ÖNERİ (sahibi: A, karar veren: B).
+// Ham sensör akışı (sahibi: A). Cihaz geçidinin `--grpc` çıkışı ve analiz servisi için.
 //
-// Asıl sözleşme B'nin `proto/sensor.proto` dosyasıdır. O dosya 2026-11-14 itibarıyla derlenmiyor ve
-// ham PPG örneklerini taşımıyor (ayrıntı: docs/sensor_proto_review.md); geçit bloklanmasın diye gRPC
-// çıkışı şimdilik bu öneriyle çalışır. B'nin dosyası sabitlenince geçit `--proto` ile ona geçer ve
-// bu dosya silinir.
-//
-// B'nin iskeleti korunmuştur: paket, servis, RPC ve zarf mesajının adları aynıdır. Değişen yalnızca
-// `oneof payload` içeriğidir: türetilmiş değerler (bpm, spo2, decibel) yerine ham örnekler. Nabız ve
-// SpO2 geçitte bilinmez; onları analiz servisi ham sinyalden hesaplar.
+// Depoda iki gRPC sözleşmesi var, ikisi de bu klasörde:
+//   sensor.proto      (sahibi B) iot.sensors.SensorIngest.StoreMeasurement — türetilmiş değerler → PostgreSQL
+//   sensor_raw.proto  (sahibi A) iot.sensors.raw.SensorService.StreamSensorData — ham PPG/IMU/ses/radar
+// Paketler ayrıdır: ikisi aynı süreçte yüklenebilir (eskiden ikisi de `iot.sensors.SensorData` tanımlıyordu
+// ve birlikte yüklenince "duplicate name" hatası veriyordu). Uyum `test/proto_contract.test.js` ile sınanır.
+// Nabız ve SpO2 geçitte bilinmez; onları analiz servisi ham sinyalden hesaplar.
 
 syntax = "proto3";
 
-package iot.sensors;
+package iot.sensors.raw;
 
 import "google/protobuf/timestamp.proto";
 
