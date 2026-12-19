@@ -241,6 +241,7 @@ Gelen listedeki üç A–B maddesi `fix/a-b-contract-tests-grants` dalında kapa
   CHECK'ler `reference_measurement`'a da eklensin.
 - **Denenen:** birim testleri (sahte SOAP sunucusu, sahte DB); istemci B'nin gerçek SOAP sunucusuna (node-soap,
   DB sahte) bağlandı: `StartSession`/`GetSession` çalıştı, onamsız istek Fault ile döndü. node-soap Fault'u
-  SOAP 1.2 biçiminde (`Reason/Text`) döndürüyor; istemci iki biçimi de okuyor. **Denenmedi:** gerçek PostgreSQL
-  ile (SOAP → `session`, `store_reference.js` → `reference_measurement` → view) — bu oturumda geçici
-  PostgreSQL açılamadı. Tekrar üretme adımları `device_gateway/README.md`.
+  SOAP 1.2 biçiminde (`Reason/Text`) döndürüyor; istemci iki biçimi de okuyor. CI'da (PostgreSQL 16,
+  `device_gateway/test/db_flow.test.js`) uçtan uca geçti: SOAP → `session`, gRPC → `measurement`,
+  `app_role` ile `reference_measurement` → `vw_reference_difference` (nabız farkı 2, SpO2 farkı 1).
+  **Denenmedi:** gerçek kart ve gerçek referans cihazla. Tekrar üretme adımları `device_gateway/README.md`.

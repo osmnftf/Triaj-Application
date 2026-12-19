@@ -70,8 +70,8 @@ Her 5 s'de stderr'e sayaç özeti basılır; gRPC'de `written`, `dropped_audio`,
 | gRPC çıkışı | testli (sahte servisle); simülatör → geçit → sahte servis denendi (2026-11-14: 30 s oturum, 120/120 sensör paketi, 3000 PPG örneği ulaştı). **B'nin gerçek servisiyle ve DB yazımıyla denenmedi** |
 | B'nin `SensorIngest` çıkışı | testli (sahte servisle); 2026-12-13 B'nin gerçek gRPC sunucusu + geçici PostgreSQL 19 ile denendi: 60 s oturum, 180/180 satır yazıldı ([`../docs/integration_check.md`](../docs/integration_check.md)) |
 | `sensor.proto` | B'nin 12 Ara sürümü derleniyor ama ham örnek taşımıyor; geçit iki çıkışı da sunuyor (`--grpc` ham, `--ingest` türetilmiş) |
-| SOAP oturum açma (`--soap`) | testli (sahte SOAP sunucusuyla); 2026-12-19 B'nin gerçek SOAP sunucusuyla (node-soap, DB sahte) `StartSession`, `GetSession` ve onamsız red denendi. **Gerçek PostgreSQL ile denenmedi** |
-| Referans → PostgreSQL (`store_reference.js`) | testli (sahte DB); **gerçek PostgreSQL'de denenmedi** |
+| SOAP oturum açma (`--soap`) | testli (sahte SOAP sunucusuyla); 2026-12-19 B'nin gerçek SOAP sunucusuyla (node-soap, DB sahte) `StartSession`, `GetSession` ve onamsız red denendi; CI'da PostgreSQL 16 ile uçtan uca (`test/db_flow.test.js`) geçti |
+| Referans → PostgreSQL (`store_reference.js`) | testli (sahte DB); CI'da PostgreSQL 16 ile `app_role` olarak yazma ve `vw_reference_difference` farkı geçti (`test/db_flow.test.js`). Gerçek referans cihazla denenmedi |
 | Seri port kaynağı | yazıldı, **ESP32 ile denenmedi** |
 
 Not: simülatör `--speed 0` ile (gerçek zamandan hızlı) oynatılırsa geri basınç devreye girer ve ses parçaları
