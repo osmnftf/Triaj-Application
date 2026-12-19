@@ -22,6 +22,8 @@ ESP32 / simülatör ──seri/TCP──▶ frames.js ──▶ messages.js ─�
 | `tools/mock_sensor_service.js` | **Sahte** `SensorService`: akışı sayar, kaydetmez. Asıl servis B'nin |
 | `tools/mock_ingest_service.js` | **Sahte** `SensorIngest`: istekleri sayar, kaydetmez |
 | `tools/store_analysis.js` | Analiz sonucunu (nabız + SpO2, deri sıcaklığı) `StoreMeasurement` ile yazar; `retry` ise yazmaz |
+| `src/soap_session.js` | B'nin SOAP `SessionService` istemcisi (`StartSession`, `GetSession`); `--soap` ile oturumu geçit açar |
+| `tools/store_reference.js` | Referans cihaz ölçümünü PostgreSQL `reference_measurement`'a yazar; `--report` farkı `vw_reference_difference`'tan özetler |
 
 ## Kullanım
 
@@ -38,6 +40,12 @@ node device_gateway/src/cli.js --port socket://127.0.0.1:7000 --grpc 127.0.0.1:5
 # B'nin servisine (SensorIngest → PostgreSQL); oturum UUID'si SOAP StartSession'dan
 node device_gateway/src/cli.js --port socket://127.0.0.1:7000 --ingest 127.0.0.1:50051 --session <UUID> --subject S900
 node device_gateway/tools/store_analysis.js --ingest 127.0.0.1:50051 --session <UUID> --subject S900 data/s.json
+
+# oturumu SOAP ile aç (onam zorunlu), UUID'yi elle taşımadan ingest et
+node device_gateway/src/cli.js --port socket://127.0.0.1:7000 --ingest 127.0.0.1:50051      --soap http://127.0.0.1:8001/session --subject S900 --device health_node-sim --consent
+# referans cihaz değeri (DATABASE_URL gerekli) ve sensör–referans farkı
+node device_gateway/tools/store_reference.js --session <UUID> --hr 72 --spo2 97 --temp 36.6
+node device_gateway/tools/store_reference.js --session <UUID> --report
 
 # yalnızca JSONL
 node device_gateway/src/cli.js --port socket://127.0.0.1:7000 --out data/gw.jsonl --session demo
@@ -62,6 +70,8 @@ Her 5 s'de stderr'e sayaç özeti basılır; gRPC'de `written`, `dropped_audio`,
 | gRPC çıkışı | testli (sahte servisle); simülatör → geçit → sahte servis denendi (2026-11-14: 30 s oturum, 120/120 sensör paketi, 3000 PPG örneği ulaştı). **B'nin gerçek servisiyle ve DB yazımıyla denenmedi** |
 | B'nin `SensorIngest` çıkışı | testli (sahte servisle); 2026-12-13 B'nin gerçek gRPC sunucusu + geçici PostgreSQL 19 ile denendi: 60 s oturum, 180/180 satır yazıldı ([`../docs/integration_check.md`](../docs/integration_check.md)) |
 | `sensor.proto` | B'nin 12 Ara sürümü derleniyor ama ham örnek taşımıyor; geçit iki çıkışı da sunuyor (`--grpc` ham, `--ingest` türetilmiş) |
+| SOAP oturum açma (`--soap`) | testli (sahte SOAP sunucusuyla); 2026-12-19 B'nin gerçek SOAP sunucusuyla (node-soap, DB sahte) `StartSession`, `GetSession` ve onamsız red denendi. **Gerçek PostgreSQL ile denenmedi** |
+| Referans → PostgreSQL (`store_reference.js`) | testli (sahte DB); **gerçek PostgreSQL'de denenmedi** |
 | Seri port kaynağı | yazıldı, **ESP32 ile denenmedi** |
 
 Not: simülatör `--speed 0` ile (gerçek zamandan hızlı) oynatılırsa geri basınç devreye girer ve ses parçaları

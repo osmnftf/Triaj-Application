@@ -224,3 +224,23 @@ Gelen listedeki üç A–B maddesi `fix/a-b-contract-tests-grants` dalında kapa
   ZIP'i depodaki `db/` dosyalarından yeniden üretmek; raporun 9. bölümünü güncellemek (analist yalnızca
   `vw_analyst_masked`; `app_role` view, sayaç ve rutin izinleri). Rapordaki dosya adları (`001_schema.sql` …)
   depodakilerden (`schema.sql` …) farklı, o da düzeltilmeli.
+
+## 2026-12-19 · A · Geçit oturumu SOAP ile açar; referans ölçümleri PostgreSQL'e yazılır
+
+- **SOAP akışa girdi.** Oturum UUID'si şimdiye kadar elle (SOAP istemcisiyle) alınıp `--session`'a
+  yazılıyordu; SOAP servisini çağıran bir bileşen yoktu. Geçit artık `--soap URL --subject KOD --consent`
+  ile `SessionService.StartSession`'ı kendisi çağırır ve dönen UUID ile `--ingest` yapar
+  (`device_gateway/src/soap_session.js`, ek paket yok, document/literal zarf elle). Onam kuralı korunur:
+  `--consent` yoksa istek servise hiç gitmez; servis de ayrıca reddeder. B'nin WSDL'i ve servisi değişmedi.
+- **Referans ölçümleri yalnızca SQLite'taydı.** `pc/reference.py` yerel `reference_measurements` tablosuna
+  yazıyordu; PostgreSQL'deki `reference_measurement` boş kaldığı için `vw_reference_difference` ve
+  `fn_reference_deviation` hiç veriyle çalışmıyordu. `device_gateway/tools/store_reference.js` bu tabloya
+  yazar (uygulama rolü yeter) ve `--report` ile farkı view üzerinden özetler. Tabloya yazan bir gRPC/SOAP
+  ucu yok; doğrudan DB yazımı geçici, B bir uç eklerse araç ona geçer. Solunum hızının sütunu yok.
+  Tabloda CHECK olmadığı için aralıklar (ölçüm tablosundakiyle aynı) araçta denetlenir; B'ye öneri: aynı
+  CHECK'ler `reference_measurement`'a da eklensin.
+- **Denenen:** birim testleri (sahte SOAP sunucusu, sahte DB); istemci B'nin gerçek SOAP sunucusuna (node-soap,
+  DB sahte) bağlandı: `StartSession`/`GetSession` çalıştı, onamsız istek Fault ile döndü. node-soap Fault'u
+  SOAP 1.2 biçiminde (`Reason/Text`) döndürüyor; istemci iki biçimi de okuyor. **Denenmedi:** gerçek PostgreSQL
+  ile (SOAP → `session`, `store_reference.js` → `reference_measurement` → view) — bu oturumda geçici
+  PostgreSQL açılamadı. Tekrar üretme adımları `device_gateway/README.md`.

@@ -5,6 +5,7 @@
 //   node src/cli.js --port socket://127.0.0.1:7000 --out data/gw.jsonl --no-audio
 //   node src/cli.js --port socket://127.0.0.1:7000 --grpc 127.0.0.1:50051 --session 12 --reconnect
 //   node src/cli.js --port socket://127.0.0.1:7000 --ingest 127.0.0.1:50051 --session <UUID> --subject S900
+//   node src/cli.js --port socket://127.0.0.1:7000 --ingest 127.0.0.1:50051 //        --soap http://127.0.0.1:8001/session --subject S900 --consent        # oturumu SOAP ile açar
 //
 // Çıkış: --grpc verilirse SensorService'e gRPC akışı (A'nın öneri proto'su, ham örnekler); --ingest verilirse
 // B'nin SensorIngest.StoreMeasurement'ına saniyelik türetilmiş değerler; --out verilirse (veya ikisi de yoksa) JSONL.
@@ -27,6 +28,9 @@ const { values: a } = parseArgs({
     'ingest-proto': { type: 'string' },
     session: { type: 'string' },
     subject: { type: 'string', default: '' },
+    soap: { type: 'string' },
+    device: { type: 'string', default: 'health_node' },
+    consent: { type: 'boolean', default: false },
     'no-audio': { type: 'boolean', default: false },
     reconnect: { type: 'boolean', default: false },
     duration: { type: 'string', default: '0' },
@@ -37,6 +41,7 @@ const { values: a } = parseArgs({
 if (a.help || !a.port) {
   console.error('kullanım: node src/cli.js --port COM5|socket://host:port [--grpc HOST:PORT [--proto DOSYA]]');
   console.error('                         [--ingest HOST:PORT --session UUID [--subject KOD] [--ingest-proto DOSYA]]');
+  console.error('                         [--soap URL --subject KOD --consent [--device KOD]]  (--session yerine)');
   console.error('                         [--out FILE|-] [--session ID] [--no-audio] [--reconnect]');
   console.error('                         [--duration SANİYE] [--baud 921600]');
   process.exit(a.help ? 0 : 2);
@@ -44,6 +49,23 @@ if (a.help || !a.port) {
 
 const log = (...xs) => console.error('[gateway]', ...xs);
 const includeAudio = !a['no-audio'];
+
+// --soap: oturum B'nin SOAP SessionService.StartSession'ıyla açılır, UUID --session yerine geçer.
+if (a.soap) {
+  if (a.session) {
+    console.error('--soap ile --session birlikte verilmez (oturumu SOAP açar)');
+    process.exit(2);
+  }
+  const { startSession } = await import('./soap_session.js');
+  try {
+    const r = await startSession(a.soap, { subjectCode: a.subject, deviceCode: a.device, consentGiven: a.consent });
+    a.session = r.sessionId;
+    log(`SOAP oturumu açıldı: ${r.sessionId} (${r.status}) — ${a.subject}, ${a.device}`);
+  } catch (err) {
+    console.error(`[gateway] SOAP StartSession başarısız: ${err.message}`);
+    process.exit(2);
+  }
+}
 
 const sinks = [];
 let grpcSink = null;
