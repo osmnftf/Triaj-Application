@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import grpc from '@grpc/grpc-js';
 import pg from 'pg';
 import { startSession, getSession } from '../src/soap_session.js';
 import { analysisToRequests, storeRequests } from '../tools/store_analysis.js';
@@ -25,12 +24,14 @@ test.before(async () => {
     initDb: require('./scripts/init-db').initDb,
     soap: require('./services/soap/server'),
     grpc: require('./services/grpc/server'),
+    // B'nin sunucusu kökteki @grpc/grpc-js'i kullanır; kimlik bilgisi de oradan gelmeli (iki kopya instanceof'ta uyuşmaz)
+    grpcLib: require('@grpc/grpc-js'),
   };
   await root.initDb({ demo: true, log: () => {} });
   soapServer = await root.soap.start(0);
   soapUrl = `http://127.0.0.1:${soapServer.address().port}/session`;
   grpcServer = root.grpc.createServer();
-  const port = await new Promise((res, rej) => grpcServer.bindAsync('127.0.0.1:0', grpc.ServerCredentials.createInsecure(),
+  const port = await new Promise((res, rej) => grpcServer.bindAsync('127.0.0.1:0', root.grpcLib.ServerCredentials.createInsecure(),
     (e, p) => (e ? rej(e) : res(p))));
   grpcAddr = `127.0.0.1:${port}`;
   pool = new pg.Pool({ connectionString: url });
@@ -39,8 +40,8 @@ test.before(async () => {
 test.after(async () => {
   if (!url) return;
   soapServer?.close();
-  await new Promise((r) => grpcServer.tryShutdown(r));
-  await pool.end();
+  if (grpcServer) await new Promise((r) => grpcServer.tryShutdown(r));
+  await pool?.end();
   await root.db.pool.end();
 });
 
