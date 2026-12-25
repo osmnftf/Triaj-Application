@@ -1,16 +1,32 @@
 // Hafta 4-6: ölçüm -> kalite kapısı -> basit kural -> kayıt.
 // Bu prototip teşhis koymaz; düşük kaliteli ölçümde yorum üretmez.
+// Eşikler ajanın kural motoruyla (health_proto/agent/rule_engine.py) aynıdır; iki taraf da
+// health_proto/tests/fixtures/triage_cases.json ile sınanır, biri değişirse öbürü de değişmelidir.
 function runTriage({ quality, heartRate, spo2, redFlag = false }) {
   if (Number(quality) < 60) {
-    return { decision: "remeasure", reason: "Ölçüm kalitesi yetersiz; lütfen tekrar ölçün." };
+    return { decision: "remeasure", reason: "Ölçüm kalitesi yetersiz; lütfen tekrar ölçün.", rules: ["QUALITY_BELOW_THRESHOLD"] };
   }
-  if (redFlag) {
-    return { decision: "seek_care", reason: "Kırmızı bayrak kuralı tetiklendi; sağlık uzmanına başvurun." };
+  // Ölçülmeyen değer (null/undefined) kurala girmez; Number(null) = 0 olduğu için ayrıca ayıklanır.
+  const hr = heartRate == null ? NaN : Number(heartRate);
+  const ox = spo2 == null ? NaN : Number(spo2);
+
+  const red = [];
+  if (ox < 90) red.push("SPO2_CRITICAL_LOW");
+  if (hr > 130) red.push("HR_CRITICAL_HIGH");
+  if (hr < 45) red.push("HR_CRITICAL_LOW");
+  if (redFlag || red.length) {
+    return { decision: "seek_care", reason: "Kırmızı bayrak kuralı tetiklendi; sağlık uzmanına başvurun.", rules: red };
   }
-  if (Number(spo2) < 92 || Number(heartRate) < 45 || Number(heartRate) > 120) {
-    return { decision: "monitor", reason: "Değerler izlem gerektirebilir; tekrar ölçüm ve uzman görüşü değerlendirilmelidir." };
+  if (Number.isNaN(hr) && Number.isNaN(ox)) {
+    return { decision: "remeasure", reason: "Nabız ve SpO2 değeri yok; lütfen tekrar ölçün.", rules: ["VITALS_MISSING"] };
   }
-  return { decision: "normal", reason: "Girilen ölçüm eşikleri içinde; bu sonuç teşhis değildir." };
+  const watch = [];
+  if (ox < 95) watch.push("SPO2_BORDERLINE");
+  if (hr > 100 || hr < 55) watch.push("HR_BORDERLINE");
+  if (watch.length) {
+    return { decision: "monitor", reason: "Değerler izlem gerektirebilir; tekrar ölçüm ve uzman görüşü değerlendirilmelidir.", rules: watch };
+  }
+  return { decision: "normal", reason: "Girilen ölçüm eşikleri içinde; bu sonuç teşhis değildir.", rules: [] };
 }
 
 // Hafta 8: triyaj çıktı şablonu (C) Türkçe etiket kullanır, DB (triage_result.decision) İngilizce kod.
@@ -48,7 +64,7 @@ function fallbackTriage(analysis) {
     heartRate: v.heart_rate?.value,
     spo2: v.spo2?.value
   });
-  return { sonuc: DECISION_FROM_DB[r.decision], gerekce: r.reason, kaynak: "gateway_fallback", tetiklenen_kurallar: [] };
+  return { sonuc: DECISION_FROM_DB[r.decision], gerekce: r.reason, kaynak: "gateway_fallback", tetiklenen_kurallar: r.rules };
 }
 
 function qualityGateTriage(analysis) {

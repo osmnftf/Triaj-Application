@@ -1,0 +1,19 @@
+[
+  {"nabiz": 72, "spo2": 97, "sonuc": "normal"},
+  {"nabiz": 72, "spo2": 95, "sonuc": "normal"},
+  {"nabiz": 72, "spo2": 94.9, "sonuc": "izle"},
+  {"nabiz": 72, "spo2": 90, "sonuc": "izle"},
+  {"nabiz": 72, "spo2": 89.9, "sonuc": "doktora başvurun"},
+  {"nabiz": 72, "spo2": 86, "sonuc": "doktora başvurun"},
+  {"nabiz": 100, "spo2": 97, "sonuc": "normal"},
+  {"nabiz": 105, "spo2": 97, "sonuc": "izle"},
+  {"nabiz": 130, "spo2": 97, "sonuc": "izle"},
+  {"nabiz": 131, "spo2": 97, "sonuc": "doktora başvurun"},
+  {"nabiz": 55, "spo2": 97, "sonuc": "normal"},
+  {"nabiz": 54, "spo2": 97, "sonuc": "izle"},
+  {"nabiz": 45, "spo2": 97, "sonuc": "izle"},
+  {"nabiz": 44, "spo2": 97, "sonuc": "doktora başvurun"},
+  {"nabiz": 72, "spo2": null, "sonuc": "normal"},
+  {"nabiz": 105, "spo2": null, "sonuc": "izle"},
+  {"nabiz": null, "spo2": 86, "sonuc": "doktora başvurun"}
+]

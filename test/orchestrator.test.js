@@ -36,8 +36,17 @@ test("ajana deri sıcaklığı gönderilmez", () => {
 });
 test("ajan yoksa yerel kurallar şablon etiketi döndürür", () => {
   assert.equal(fallbackTriage(analysis("ok")).sonuc, "normal");
-  assert.equal(fallbackTriage(analysis("ok", 72, 88)).sonuc, "izle");
+  assert.equal(fallbackTriage(analysis("ok", 72, 92)).sonuc, "izle");
   assert.equal(fallbackTriage(analysis("ok")).kaynak, "gateway_fallback");
+});
+test("ajan yokken yedek kurallar ajanın kural motoruyla aynı kararı verir", () => {
+  // Aynı tabloyu Python tarafı da sınar: health_proto/tests/test_rule_floor.py
+  const cases = require("../health_proto/tests/fixtures/triage_cases.json");
+  for (const c of cases) assert.equal(fallbackTriage(analysis("ok", c.nabiz, c.spo2)).sonuc, c.sonuc, JSON.stringify(c));
+});
+test("ajan yokken kırmızı bayrak kuralı kaydedilir, değer yoksa yorum yapılmaz", () => {
+  assert.deepEqual(fallbackTriage(analysis("ok", 72, 86)).tetiklenen_kurallar, ["SPO2_CRITICAL_LOW"]);
+  assert.equal(fallbackTriage(analysis("ok", null, null)).sonuc, "tekrar ölçün");
 });
 test("retry kalite kapısında kalır", () => {
   const t = qualityGateTriage(analysis("retry"));

@@ -37,6 +37,10 @@ def _load_local_env() -> None:
                     os.environ[key] = val
 
 
+# Kararların ağırlık sırası: ajan kural motorundan daha hafif karar veremez.
+SEVERITY = {"normal": 0, "izle": 1, "doktora başvurun": 2}
+
+
 class TriageOrchestratorAgent:
     def __init__(
         self,
@@ -209,6 +213,14 @@ Ajan Araç Çıktıları:
             parsed = json.loads(raw_response) if isinstance(raw_response, str) else raw_response
             is_valid, _ = validate_triage_payload(parsed)
             if is_valid:
+                # LLM/ML kararı ağırlaştırabilir ama hafifletemez; kural daha ağırsa kural geçerlidir.
+                rule = evaluate_deterministic_triage(
+                    analiz_id=analiz_id,
+                    metrics=metrics,
+                    kalite_skoru=kalite_skoru,
+                )
+                if SEVERITY.get(parsed["sonuc"], -1) < SEVERITY[rule["sonuc"]]:
+                    return rule
                 return parsed
         except Exception as err:
             print(f"[Uyarı] LLM çağrısı başarısız oldu, kural motoruna dönülüyor: {err}")
