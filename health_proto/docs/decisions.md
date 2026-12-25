@@ -245,3 +245,25 @@ Gelen listedeki üç A–B maddesi `fix/a-b-contract-tests-grants` dalında kapa
   `device_gateway/test/db_flow.test.js`) uçtan uca geçti: SOAP → `session`, gRPC → `measurement`,
   `app_role` ile `reference_measurement` → `vw_reference_difference` (nabız farkı 2, SpO2 farkı 1).
   **Denenmedi:** gerçek kart ve gerçek referans cihazla. Tekrar üretme adımları `device_gateway/README.md`.
+
+## 2026-12-22 · A (sunum hazırlığı), sahibi B · `vw_analyst_masked` oturum başına tek satır
+
+gRPC her istekte tek değer yazdığı için `measurement` satırlarının çoğunda yalnızca bir sütun dolu; view ölçüm
+başına satır döndürünce analist uç (`/api/analyst/sessions`) nabız ve SpO2'yi `null` gösteriyordu (gerçek
+PostgreSQL 17'de görüldü). View artık oturum başına tek satır döndürür; her değer kendi son dolu satırından
+gelir (`vw_live_session` ile aynı yaklaşım). Sütun adları ve yetkiler değişmedi, `participant` hâlâ `MASKELI`.
+Test: `test/db.test.js` (tek satır, değerler dolu, `subject_code` sızmıyor). Sahibi B'ye haber verilecek.
+
+## 2026-12-25 · A (sunum hazırlığı), sahipleri C (ajan) ve B (geçit) · Ajan kuraldan hafif karar veremez; yedek kurallar eşitlendi
+
+- **Ajan:** kırmızı bayrak dışında kural motoru yalnızca LLM çıktısı geçersizse kullanılıyordu. 14 örnekli pilot model
+  sınır değerlerde (SpO2 92, nabız 105) "normal" dediği için "izle" sonucu çıkmıyordu. Artık geçerli LLM/ML kararı
+  kural motorununkinden hafifse kural geçerli olur (`kaynak: rule_engine`); daha ağırsa LLM/ML kararı korunur.
+- **Geçit yedeği:** `runTriage` kırmızı bayrak eşiklerini bilmiyordu; ajan kapalıyken SpO2 86 "izle" dönüyordu.
+  Eşikler `rule_engine.py` ile aynı yapıldı, tetiklenen kural kodları da dönüyor. Eksik değer kurala girmez;
+  nabız ve SpO2 birlikte yoksa `tekrar ölçün`. Eski gövdeli istekler de bu eşikleri kullanır.
+- Eşikler iki dilde yazılı kaldı; ikisi de `health_proto/tests/fixtures/triage_cases.json` tablosuyla sınanır.
+- **Demo başlangıcı:** PostgreSQL düzgün kapanmadıysa portu açtıktan sonra birkaç saniye kurtarma yapıyor (57P03) ve
+  `demo.ps1` "bağlanılamadı" deyip duruyordu. `scripts/db-ready.js` geçici hatalarda 30 s'ye kadar yeniden dener.
+- **Denendi** (simülatörle, kart yok; PostgreSQL 17.12, Windows): üç demo senaryosu beklenen sonucu verdi, SpO2 92 ajan
+  açıkken ve kapalıyken `izle`, SpO2 86 ajan kapalıyken `doktora başvurun`; 169 testin hepsi geçti. Canlı LLM denenmedi.
