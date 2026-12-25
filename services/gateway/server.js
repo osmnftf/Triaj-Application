@@ -22,26 +22,33 @@ function requireRole(...allowed) {
 
 app.get("/health", (req,res) => res.json({ status: "ok", service: "api-gateway" }));
 
-const score = (summary) => (summary ? QUALITY_STATUS_SCORE[summary.quality?.status] ?? null : null);
+const isValidUUID = value => typeof value === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+function score(row) {
+  // fn_quality_score yalnızca nabız ve SpO2 aralığını kontrol eder. Sinyal kalitesi değildir.
+  if (row.summary?.quality_source === "fn_quality_score") return null;
+  return QUALITY_STATUS_SCORE[row.summary?.quality?.status] ??
+    (row.quality_score == null ? null : Number(row.quality_score) / 100);
+}
 const toUtc = (d) => (d ? new Date(d).toISOString() : null);
 const pageSize = 20;
 
 // Aynı anda başlayan oturumları da atlamamak için tarihle birlikte kimliği kullan.
 async function sessionPage(before = null) {
   const { rows } = await db.query(
-    `SELECT s.id, p.subject_code, d.device_code, s.started_at, t.decision, t.reason, a.summary
+    `SELECT s.id, p.subject_code, d.device_code, s.started_at, s.ended_at, s.status, t.decision, t.reason, a.summary, a.quality_score
      FROM (
        SELECT s.* FROM session s JOIN consent c ON c.id=s.consent_id AND c.consent_given
        WHERE ($1::uuid IS NULL OR (s.started_at,s.id) < (SELECT started_at,id FROM session WHERE id=$1))
        ORDER BY s.started_at DESC, s.id DESC LIMIT $2
      ) s JOIN participant p ON p.id=s.participant_id LEFT JOIN device d ON d.id=s.device_id
      LEFT JOIN LATERAL (SELECT decision, reason FROM triage_result WHERE session_id=s.id ORDER BY created_at DESC, id DESC LIMIT 1) t ON TRUE
-     LEFT JOIN LATERAL (SELECT summary FROM analysis_result WHERE session_id=s.id ORDER BY created_at DESC, id DESC LIMIT 1) a ON TRUE
+     LEFT JOIN LATERAL (SELECT summary, quality_score FROM analysis_result WHERE session_id=s.id ORDER BY created_at DESC, id DESC LIMIT 1) a ON TRUE
      ORDER BY s.started_at DESC, s.id DESC`, [before, pageSize + 1]);
   return {
     gecmis_oturumlar: rows.slice(0, pageSize).map(h => ({
       oturum_id: h.id, anonim_kod: h.subject_code, cihaz_ad: h.device_code, baslangic: toUtc(h.started_at),
-      kalite_skoru: score(h.summary), sonuc: h.decision ? DECISION_FROM_DB[h.decision] : null,
+      durum: h.status, baslangic_zamani: toUtc(h.started_at), bitis_zamani: toUtc(h.ended_at),
+      kalite_skoru: score(h), sonuc: h.decision ? DECISION_FROM_DB[h.decision] : null,
       gerekce: h.reason, referans_kiyas: []
     })),
     sonraki_sayfa: rows.length > pageSize ? rows[pageSize - 1].id : null
@@ -50,7 +57,7 @@ async function sessionPage(before = null) {
 
 app.get("/api/sessions", requireRole("app","admin"), async (req,res) => {
   const { before } = req.query;
-  if (before != null && (typeof before !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(before))) {
+  if (before != null && !isValidUUID(before)) {
     return res.status(400).json({ error: "Geçersiz sayfa" });
   }
   try {
@@ -60,7 +67,8 @@ app.get("/api/sessions", requireRole("app","admin"), async (req,res) => {
   }
 });
 
-app.get("/api/sessions/:id", async (req,res) => {
+app.get("/api/sessions/:id", requireRole("app","admin"), async (req,res) => {
+  if (!isValidUUID(req.params.id)) return res.status(404).json({ error: "Oturum bulunamadı" });
   try {
     const r = await db.query("SELECT * FROM vw_session_summary WHERE session_id=$1", [req.params.id]);
     if (!r.rowCount) return res.status(404).json({ error: "Oturum bulunamadı" });
@@ -75,12 +83,58 @@ app.get("/api/analyst/sessions", requireRole("analyst","admin"), async (req,res)
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+// B'nin kayıtlı ölçüm akışı. Analiz ve karar tek işlemde kaydedilir.
+async function triageFromSession(sessionId, redFlag) {
+  const client = await db.getClient();
+  try {
+    await client.query("BEGIN");
+    const { rows: [row] } = await client.query(
+      `SELECT m.heart_rate_bpm, m.spo2, fn_quality_score(m.spo2, m.heart_rate_bpm) AS quality_score,
+              a.summary->'quality'->>'status' AS signal_status
+       FROM session s JOIN consent c ON c.id=s.consent_id AND c.consent_given
+       JOIN vw_analyst_masked m ON m.session_id=s.id
+       LEFT JOIN LATERAL (SELECT summary FROM analysis_result WHERE session_id=s.id
+                          ORDER BY created_at DESC, id DESC LIMIT 1) a ON TRUE
+       WHERE s.id=$1 FOR UPDATE OF s`, [sessionId]
+    );
+    if (!row) throw new Error("Onamlı oturum bulunamadı.");
+    if (row.quality_score == null) throw new Error("Kayıtlı nabız ve SpO2 ölçümü gerekli.");
+    // Sinyal analizi bulunan oturumun kalite kapısını SQL örnek skoru ile değiştirme.
+    if (row.signal_status) throw new Error("Bu oturum için güncel sinyal analizi gönderin.");
+    const quality = Number(row.quality_score);
+    const label = quality >= 100 ? "good" : "poor";
+    const summary = { heart_rate: Number(row.heart_rate_bpm), spo2: Number(row.spo2), quality_source: "fn_quality_score" };
+    const { rows: [analysis] } = await client.query(
+      "INSERT INTO analysis_result(session_id, quality_score, quality_label, summary) VALUES ($1,$2,$3,$4) RETURNING id",
+      [sessionId, quality, label, summary]
+    );
+    // SQL aralık puanı düşük diye kural motorunun kırmızı bayraklarını bastırma.
+    const result = runTriage({ heartRate: summary.heart_rate, spo2: summary.spo2, redFlag });
+    await client.query("CALL sp_save_triage($1,$2,$3,$4)", [sessionId, result.decision, result.reason, "rule_engine"]);
+    await client.query("COMMIT");
+    return {
+      analysis_id: analysis.id, quality_score: quality, quality_score_c: quality / 100, quality_label: label,
+      decision: DECISION_FROM_DB[result.decision], reason: result.reason, karar_kodu: result.decision
+    };
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // Orkestrasyon: analiz sonucu (A, analysis_result v1.0) -> analysis_result satırı -> kalite kapısı ->
 // ajan (C, POST /api/triage) -> triage_result. Ajan yoksa yerel kurallara düşer.
 // Eski gövde ({quality, heartRate, spo2, redFlag}) hâlâ kabul edilir ve doğrudan runTriage'a gider.
 app.post("/api/triage/:sessionId", requireRole("app","admin"), async (req,res) => {
   const sessionId = req.params.sessionId;
+  if (!isValidUUID(sessionId)) return res.status(400).json({ error: "Geçersiz oturum numarası" });
   try {
+    if (Array.isArray(req.body)) return res.status(400).json({ error: "JSON nesnesi gerekli" });
+    if (Object.keys(req.body).every(key => key === "redFlag")) {
+      return res.status(201).json(await triageFromSession(sessionId, req.body.redFlag === true));
+    }
     if (!isAnalysisResult(req.body)) {
       const { quality, heartRate, spo2, redFlag } = req.body;
       const result = runTriage({ quality, heartRate, spo2, redFlag });
@@ -119,7 +173,7 @@ app.post("/api/triage/:sessionId", requireRole("app","admin"), async (req,res) =
 app.get("/api/sessions/:id/latest", requireRole("app","admin"), async (req,res) => {
   try {
     const s = await db.query(
-      `SELECT s.id, p.subject_code, d.device_code, c.consent_given, s.started_at, s.status
+      `SELECT s.id, p.subject_code, d.device_code, c.consent_given, s.started_at, s.ended_at, s.status
        FROM session s JOIN participant p ON p.id=s.participant_id JOIN consent c ON c.id=s.consent_id
        LEFT JOIN device d ON d.id=s.device_id
        WHERE c.consent_given AND ($1='latest' OR s.id::text=$1) ORDER BY s.started_at DESC, s.id DESC LIMIT 1`, [req.params.id]
@@ -131,7 +185,7 @@ app.get("/api/sessions/:id/latest", requireRole("app","admin"), async (req,res) 
       db.query("SELECT measured_at, heart_rate_bpm, spo2, temperature_c FROM vw_analyst_masked WHERE session_id=$1", [sess.id]),
       db.query(`SELECT id, motion_x, motion_y, motion_z FROM measurement WHERE session_id=$1 AND motion_x IS NOT NULL
                 ORDER BY measured_at DESC LIMIT 1`, [sess.id]),
-      db.query("SELECT id, summary, created_at FROM analysis_result WHERE session_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1", [sess.id]),
+      db.query("SELECT id, summary, quality_score, quality_label, created_at FROM analysis_result WHERE session_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1", [sess.id]),
       db.query("SELECT * FROM triage_result WHERE session_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1", [sess.id]),
       sessionPage(),
       db.query(`SELECT reference_heart_rate, reference_spo2, reference_temperature FROM reference_measurement
@@ -149,18 +203,19 @@ app.get("/api/sessions/:id/latest", requireRole("app","admin"), async (req,res) 
 
     res.json({
       oturum: { oturum_id: sess.id, anonim_kod: sess.subject_code, cihaz_ad: sess.device_code,
-        onay_durum: sess.consent_given, baslangic: toUtc(sess.started_at), durum: sess.status, referans_kiyas: comparison },
+        onay_durum: sess.consent_given, baslangic: toUtc(sess.started_at), durum: sess.status, referans_kiyas: comparison,
+        baslangic_zamani: toUtc(sess.started_at), bitis_zamani: toUtc(sess.ended_at) },
       olcum: { olcum_id: m.id ? Number(m.id) : null, oturum_id: sess.id, nabiz: num(l.heart_rate_bpm), spo2: num(l.spo2),
         sicaklik: num(l.temperature_c), accel_x: num(m.motion_x), accel_y: num(m.motion_y), accel_z: num(m.motion_z),
         motion_detected: Boolean(an && an.summary.motion?.fraction_moving > 0), olcum_zaman: toUtc(l.measured_at) },
-      analiz_sonucu: an ? { analiz_id: Number(an.id), oturum_id: sess.id, kalite_skoru: score(an.summary),
-        aciklama: an.summary.quality?.message || (an.summary.quality?.reasons || []).map((r) => r.code).join(", ") || "Sinyal kalitesi yeterli.",
+      analiz_sonucu: an ? { analiz_id: Number(an.id), oturum_id: sess.id, kalite_skoru: score(an),
+        aciklama: an.summary.quality?.message || (an.summary.quality?.reasons || []).map((r) => r.code).join(", ") || an.quality_label,
         analiz_zaman: toUtc(an.created_at) } : null,
-      triyaj_sonucu: tr ? { triyaj_id: Number(tr.id), analiz_id: an ? Number(an.id) : null, sonuc: DECISION_FROM_DB[tr.decision],
+      triyaj_sonucu: tr ? { triyaj_id: Number(tr.id), oturum_id: sess.id, analiz_id: an ? Number(an.id) : null, sonuc: DECISION_FROM_DB[tr.decision],
         gerekce: tr.reason, sonuc_zaman: toUtc(tr.created_at), kaynak: tr.source || "rule_engine", tetiklenen_kurallar: [] } : null,
       ...history
     });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { res.status(500).json({ error: "Oturum verileri alınamadı" }); }
 });
 
 // Hazır API örneği: Open-Meteo hava kalitesi. İstek koordinat ister.

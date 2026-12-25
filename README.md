@@ -56,6 +56,10 @@ triyaj alır. Sonucu görmek için sağ üstten **Sunucu kayıtları** ve ardın
 
 ## Testler
 
+SOAP ve gRPC servisleri açıkken `node test/grpc-client.js` örnek katılımcı için SOAP oturumu açar ve gRPC ile bir ölçüm yazar. Yalnızca SOAP oturumunu denemek için `node test/soap-client.js` kullanılabilir. Bu iki komut bağlı veritabanına örnek kayıt ekler.
+
+`POST /api/triage/:id` analiz paketi veya eski ölçüm alanlarıyla çalışmaya devam eder. Boş JSON nesnesi gönderildiğinde kayıtlı ölçümler kullanılır. Bu yol mevcut sinyal analizinin üzerine yazmaz. Dönen `quality_score` SQL aralık kontrolünün puanıdır ve ölçüm panelinde sinyal kalitesi olarak gösterilmez.
+
 ```bash
 npm test                                         # servisler (B) + A–B gRPC sözleşme testi; DB testleri TEST_DATABASE_URL ister
 npm run test:db                                  # DB testleri; TEST_DATABASE_URL yoksa BAŞARISIZ olur (atlanmaz)

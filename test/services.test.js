@@ -44,10 +44,12 @@ test("API geçidi: analist uçları rol ister, uygulama rolü 403 alır", () => 
 }));
 
 test("API geçidi: bilinmeyen kalite durumu 400, olmayan oturum 404", () => withGateway(async (base) => {
-  const post = (body) => fetch(`${base}/api/triage/x`, {
+  const post = (body) => fetch(`${base}/api/triage/00000000-0000-0000-0000-000000000000`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const bad = await post({ schema_version: "1.0", quality: { status: "bilinmiyor" }, vitals: {} });
   assert.equal(bad.status, 400);
+  assert.match((await bad.json()).error, /quality.status/);
+  assert.equal((await fetch(`${base}/api/triage/x`, { method: "POST" })).status, 400);
   assert.equal((await fetch(`${base}/api/sessions/yok`)).status, 404);
   assert.equal((await fetch(`${base}/api/sessions/yok/latest`)).status, 404);
 }));

@@ -39,6 +39,14 @@ test("yetkiler beklenen matrisle aynı (grants_expected.json)", { skip }, async 
   assert.deepEqual(probes, []);
 });
 
+test("demo yeniden kurulunca mevcut boş oturuma örnek ölçüm eklenmez", { skip }, async () => {
+  const { sessionId } = await soap.service.SessionService.SessionPort.StartSession(
+    { subjectCode: "S001", deviceCode: "DEV-DEMO", consentGiven: "true" });
+  await initDb({ demo: true, log: () => {} });
+  const row = await one("SELECT count(*)::int AS n FROM measurement WHERE session_id=$1", [sessionId]);
+  assert.equal(row.n, 0);
+});
+
 test("eski teslim (ZIP) yetkisi canlıda kalırsa kontrol yakalar, db:init temizler", { skip }, async () => {
   // ZIP'teki 002 dosyası analiste üç view veriyordu; ikisi subject_code içerir.
   await db.query("GRANT SELECT ON vw_analyst_masked, vw_session_summary, vw_triage_history TO analyst_role");
@@ -141,6 +149,32 @@ test("oturum seçimi: tamamlanmış kaydın değerleri, referansı ve geçmiş s
     assert.equal(next.gecmis_oturumlar[0].oturum_id, sessionId);
     const ids = [...result.gecmis_oturumlar, ...next.gecmis_oturumlar].map(s => s.oturum_id);
     assert.equal(new Set(ids).size, ids.length);
+
+    const post = body => fetch(`http://127.0.0.1:${server.address().port}/api/triage/${sessionId}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+    assert.equal((await post({})).status, 400, "eksik ölçümle SQL analizi yapılmaz");
+    await db.query("INSERT INTO measurement(session_id,measured_at,spo2) VALUES ($1,now(),98)", [sessionId]);
+    const saved = await post({});
+    assert.equal(saved.status, 201);
+    assert.equal((await saved.json()).quality_score, 100);
+    const updated = await (await fetch(`${base}/${sessionId}/latest`)).json();
+    assert.equal(updated.analiz_sonucu.kalite_skoru, null, "SQL puanı sinyal kalitesi olarak gösterilmez");
+    assert.equal(updated.triyaj_sonucu.sonuc, "normal");
+    await db.query("INSERT INTO measurement(session_id,measured_at,spo2) VALUES ($1,now(),86)", [sessionId]);
+    const low = await (await post({})).json();
+    assert.equal(low.quality_score, 50);
+    assert.equal(low.karar_kodu, "seek_care", "SQL puanı kırmızı bayrağı bastırmamalı");
+    const flagged = await (await fetch(`${base}/${sessionId}/latest`)).json();
+    assert.equal(flagged.triyaj_sonucu.sonuc, "doktora başvurun");
+    assert.equal(flagged.analiz_sonucu.kalite_skoru, null);
+    assert.equal((await post({ quality: 90, heartRate: 74, spo2: 98 })).status, 201);
+    const retry = await post({ schema_version: "1.0", quality: { status: "retry" }, vitals: {} });
+    assert.equal((await retry.json()).sonuc, "tekrar ölçün");
+    assert.equal((await post({})).status, 400, "SQL skoru sinyal analizini değiştiremez");
+    const latest = await (await fetch(`${base}/${sessionId}/latest`)).json();
+    assert.equal(latest.analiz_sonucu.kalite_skoru, 0);
+    assert.equal(latest.triyaj_sonucu.sonuc, "tekrar ölçün");
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
