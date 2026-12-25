@@ -92,7 +92,7 @@ def main():
     with urllib.request.urlopen(req, timeout=60) as resp:
         triage = json.load(resp)
     print(json.dumps(triage, ensure_ascii=False, indent=2))
-    print(f"\nArayüz: oturum UUID'si = {sid}  (Vite: http://localhost:5173, mod 'API Geçidi')")
+    print(f"\nhttp://localhost:5173 → Sunucu kayıtları → En yeniyi aç (katılımcı {a.subject})")
 
 
 if __name__ == "__main__":

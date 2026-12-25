@@ -39,6 +39,8 @@ test("API geçidi: analist uçları rol ister, uygulama rolü 403 alır", () => 
   assert.equal((await fetch(`${base}/api/analyst/sessions`, { headers: { "x-user-role": "analyst" } })).status, 200);
   const triage = await fetch(`${base}/api/triage/x`, { method: "POST", headers: { "x-user-role": "analyst" } });
   assert.equal(triage.status, 403, "analist triyaj yazamaz");
+  assert.equal((await fetch(`${base}/api/sessions`, { headers: { "x-user-role": "analyst" } })).status, 403);
+  assert.equal((await fetch(`${base}/api/sessions?before=123`)).status, 400);
 }));
 
 test("API geçidi: bilinmeyen kalite durumu 400, olmayan oturum 404", () => withGateway(async (base) => {

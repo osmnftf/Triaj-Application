@@ -26,7 +26,7 @@ npm run grpc        # gRPC SensorIngest   :50051
 npm run soap        # SOAP SessionService :8001  (StartSession -> oturum UUID'si)
 npm run gateway     # API geçidi          :3000
 cd health_proto && python agent/server.py      # ajan :8002
-cd health_proto/ui && npm install && npm run dev   # arayüz :5173 (API modu: "API Geçidi")
+cd health_proto/ui && npm install && npm run dev   # arayüz :5173
 ```
 
 Kısayol (Windows): `demo.bat` her şeyi başlatır (PostgreSQL, dört servis, arayüz) ve tarayıcıyı açar; `demo.bat normal|motion|lowspo2` demo oturumu üretir; `demo.bat stop` durdurur. Masaüstünde 'Triyaj Demo Baslat' ve 'Triyaj Demo Durdur' kısayolları vardır. Loglar `data/logs/`.
@@ -41,8 +41,15 @@ python scripts/demo_pipeline.py --scenario lowspo2   # düşük SpO2      -> dok
 ```
 
 Betik oturumu SOAP ile açar, simülatör verisini geçit + gRPC ile PostgreSQL'e yazar, analiz eder ve ajandan
-triyaj alır; sonunda yazdırdığı oturum UUID'si arayüzde ("API Geçidi" modu) kullanılır. Donanım gerekmez;
+triyaj alır. Sonucu görmek için sağ üstten **Sunucu kayıtları** ve ardından **En yeniyi aç** seçilir. Donanım gerekmez;
 `LLM_API_KEY` boşsa ajan yerleşik sentezleyici + kural motoruyla çalışır.
+
+## Arayüzde oturum seçimi
+
+1. [Ölçüm paneli](http://localhost:5173) örnek verilerle açılır. Sağ üstteki menüden sunucu kayıtlarına geçebilir veya ölçüm içeren bir JSON dosyası açabilirsiniz.
+2. Katılımcıyı seçin. **Ölçüm oturumu** listesi o kişiye ait tarih ve saatleri gösterir. Ölçümler ve rapor aynı seçimi izler. Sunucuda yeni kayıt açıldığında seçiminiz korunur.
+3. **Geçmiş ve raporlar** bölümünde tarih, katılımcı veya varsa oturum numarasıyla arayın. Sunucudan ilk 20 kayıt gelir. **Daha eski oturumları göster** ile listeyi genişletebilirsiniz.
+4. **Oturum bilgileri** numarayı görme ve kopyalama olanağı verir. **Raporu indir** seçili oturumun özetini JSON olarak kaydeder. Dosyadan oynatma ise `olcumler` dizisini içeren bir oturum dosyası gerektirir.
 
 Ölçüm → triyaj adımları (simülatör, geçit, analiz, `POST /api/triage`):
 [`health_proto/docs/integration_check.md`](health_proto/docs/integration_check.md) "Tekrar üretmek".

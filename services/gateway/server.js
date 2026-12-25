@@ -22,6 +22,44 @@ function requireRole(...allowed) {
 
 app.get("/health", (req,res) => res.json({ status: "ok", service: "api-gateway" }));
 
+const score = (summary) => (summary ? QUALITY_STATUS_SCORE[summary.quality?.status] ?? null : null);
+const toUtc = (d) => (d ? new Date(d).toISOString() : null);
+const pageSize = 20;
+
+// Aynı anda başlayan oturumları da atlamamak için tarihle birlikte kimliği kullan.
+async function sessionPage(before = null) {
+  const { rows } = await db.query(
+    `SELECT s.id, p.subject_code, d.device_code, s.started_at, t.decision, t.reason, a.summary
+     FROM (
+       SELECT s.* FROM session s JOIN consent c ON c.id=s.consent_id AND c.consent_given
+       WHERE ($1::uuid IS NULL OR (s.started_at,s.id) < (SELECT started_at,id FROM session WHERE id=$1))
+       ORDER BY s.started_at DESC, s.id DESC LIMIT $2
+     ) s JOIN participant p ON p.id=s.participant_id LEFT JOIN device d ON d.id=s.device_id
+     LEFT JOIN LATERAL (SELECT decision, reason FROM triage_result WHERE session_id=s.id ORDER BY created_at DESC, id DESC LIMIT 1) t ON TRUE
+     LEFT JOIN LATERAL (SELECT summary FROM analysis_result WHERE session_id=s.id ORDER BY created_at DESC, id DESC LIMIT 1) a ON TRUE
+     ORDER BY s.started_at DESC, s.id DESC`, [before, pageSize + 1]);
+  return {
+    gecmis_oturumlar: rows.slice(0, pageSize).map(h => ({
+      oturum_id: h.id, anonim_kod: h.subject_code, cihaz_ad: h.device_code, baslangic: toUtc(h.started_at),
+      kalite_skoru: score(h.summary), sonuc: h.decision ? DECISION_FROM_DB[h.decision] : null,
+      gerekce: h.reason, referans_kiyas: []
+    })),
+    sonraki_sayfa: rows.length > pageSize ? rows[pageSize - 1].id : null
+  };
+}
+
+app.get("/api/sessions", requireRole("app","admin"), async (req,res) => {
+  const { before } = req.query;
+  if (before != null && (typeof before !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(before))) {
+    return res.status(400).json({ error: "Geçersiz sayfa" });
+  }
+  try {
+    res.json(await sessionPage(before));
+  } catch {
+    res.status(500).json({ error: "Oturumlar yüklenemedi" });
+  }
+});
+
 app.get("/api/sessions/:id", async (req,res) => {
   try {
     const r = await db.query("SELECT * FROM vw_session_summary WHERE session_id=$1", [req.params.id]);
@@ -81,34 +119,37 @@ app.post("/api/triage/:sessionId", requireRole("app","admin"), async (req,res) =
 app.get("/api/sessions/:id/latest", requireRole("app","admin"), async (req,res) => {
   try {
     const s = await db.query(
-      `SELECT s.id, p.subject_code, d.device_code, c.consent_given, s.started_at
+      `SELECT s.id, p.subject_code, d.device_code, c.consent_given, s.started_at, s.status
        FROM session s JOIN participant p ON p.id=s.participant_id JOIN consent c ON c.id=s.consent_id
        LEFT JOIN device d ON d.id=s.device_id
-       WHERE ($1='latest' OR s.id::text=$1) ORDER BY s.started_at DESC LIMIT 1`, [req.params.id]
+       WHERE c.consent_given AND ($1='latest' OR s.id::text=$1) ORDER BY s.started_at DESC, s.id DESC LIMIT 1`, [req.params.id]
     );
     if (!s.rowCount) return res.status(404).json({ error: "Oturum bulunamadı" });
     const sess = s.rows[0];
-    const [live, motion, analysis, triage, history] = await Promise.all([
-      db.query("SELECT * FROM vw_live_session WHERE session_id=$1", [sess.id]),
+    const [live, motion, analysis, triage, history, reference] = await Promise.all([
+      // vw_live_session yalnızca aktif kayıtları döndürür. Bu görünüm tüm oturumlarda son dolu değerleri verir.
+      db.query("SELECT measured_at, heart_rate_bpm, spo2, temperature_c FROM vw_analyst_masked WHERE session_id=$1", [sess.id]),
       db.query(`SELECT id, motion_x, motion_y, motion_z FROM measurement WHERE session_id=$1 AND motion_x IS NOT NULL
                 ORDER BY measured_at DESC LIMIT 1`, [sess.id]),
       db.query("SELECT id, summary, created_at FROM analysis_result WHERE session_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1", [sess.id]),
       db.query("SELECT * FROM triage_result WHERE session_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1", [sess.id]),
-      db.query(
-        `SELECT s.id, p.subject_code, d.device_code, s.started_at, t.decision, t.reason, a.summary
-         FROM session s JOIN participant p ON p.id=s.participant_id LEFT JOIN device d ON d.id=s.device_id
-         LEFT JOIN LATERAL (SELECT decision, reason FROM triage_result WHERE session_id=s.id ORDER BY created_at DESC, id DESC LIMIT 1) t ON TRUE
-         LEFT JOIN LATERAL (SELECT summary FROM analysis_result WHERE session_id=s.id ORDER BY created_at DESC, id DESC LIMIT 1) a ON TRUE
-         ORDER BY s.started_at DESC LIMIT 20`)
+      sessionPage(),
+      db.query(`SELECT reference_heart_rate, reference_spo2, reference_temperature FROM reference_measurement
+                WHERE session_id=$1 ORDER BY measured_at DESC, id DESC LIMIT 1`, [sess.id])
     ]);
     const l = live.rows[0] || {}, m = motion.rows[0] || {}, an = analysis.rows[0], tr = triage.rows[0];
     const num = (x) => (x == null ? null : Number(x));
-    const score = (summary) => (summary ? QUALITY_STATUS_SCORE[summary.quality?.status] ?? null : null);
-    const toUtc = (d) => (d ? new Date(d).toISOString() : null);
+    const ref = reference.rows[0] || {};
+    const comparison = [
+      ["Nabız (atım/dk)", l.heart_rate_bpm, ref.reference_heart_rate],
+      ["Oksijen (%)", l.spo2, ref.reference_spo2],
+      ["Sıcaklık (°C)", l.temperature_c, ref.reference_temperature]
+    ].filter(([,v,r]) => v != null && r != null)
+      .map(([olcum_tur,v,r]) => ({ olcum_tur, sensor_deger: num(v), referans_deger: num(r) }));
 
     res.json({
       oturum: { oturum_id: sess.id, anonim_kod: sess.subject_code, cihaz_ad: sess.device_code,
-        onay_durum: sess.consent_given, baslangic: toUtc(sess.started_at) },
+        onay_durum: sess.consent_given, baslangic: toUtc(sess.started_at), durum: sess.status, referans_kiyas: comparison },
       olcum: { olcum_id: m.id ? Number(m.id) : null, oturum_id: sess.id, nabiz: num(l.heart_rate_bpm), spo2: num(l.spo2),
         sicaklik: num(l.temperature_c), accel_x: num(m.motion_x), accel_y: num(m.motion_y), accel_z: num(m.motion_z),
         motion_detected: Boolean(an && an.summary.motion?.fraction_moving > 0), olcum_zaman: toUtc(l.measured_at) },
@@ -117,9 +158,7 @@ app.get("/api/sessions/:id/latest", requireRole("app","admin"), async (req,res) 
         analiz_zaman: toUtc(an.created_at) } : null,
       triyaj_sonucu: tr ? { triyaj_id: Number(tr.id), analiz_id: an ? Number(an.id) : null, sonuc: DECISION_FROM_DB[tr.decision],
         gerekce: tr.reason, sonuc_zaman: toUtc(tr.created_at), kaynak: tr.source || "rule_engine", tetiklenen_kurallar: [] } : null,
-      gecmis_oturumlar: history.rows.map((h) => ({ oturum_id: h.id, anonim_kod: h.subject_code, cihaz_ad: h.device_code,
-        baslangic: toUtc(h.started_at), kalite_skoru: score(h.summary), sonuc: h.decision ? DECISION_FROM_DB[h.decision] : null,
-        gerekce: h.reason, referans_kiyas: [] }))
+      ...history
     });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });

@@ -69,6 +69,6 @@ foreach ($s in $services) {
   if (-not (Test-Port $s.p)) { Write-Warning "$($s.n) açılmadı, bkz. $logs\$($s.p).log" }
 }
 
-Write-Host "`nHazır. Arayüz: http://localhost:5173  (mod: 'API Geçidi')"
+Write-Host "`nHazır. Arayüz: http://localhost:5173  (sağ üstten 'Sunucu kayıtları' seçin)"
 Write-Host "Demo oturumu üretmek için:  cd health_proto; ..\.venv\Scripts\python scripts\demo_pipeline.py [--scenario motion|lowspo2]"
 Start-Process 'http://localhost:5173'

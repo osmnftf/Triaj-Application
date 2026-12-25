@@ -1,45 +1,40 @@
 <script setup>
 import { computed } from 'vue';
+import { ClipboardCheck, CircleCheck, CircleAlert, ScanHeart, Clock3, ArrowRight } from '@lucide/vue';
+import { decision } from '../format';
 
-const props = defineProps({
-  triage: { type: Object, default: null }
-});
-
-const statusClass = computed(() => {
-  const val = props.triage?.sonuc;
-  if (val === 'normal') return 'status-normal';
-  if (val === 'doktora başvurun') return 'status-doctor';
-  return 'status-watch';
-});
+const props = defineProps({ triage: Object });
+defineEmits(['report']);
+const status = computed(() => decision(props.triage?.sonuc));
+const icons = { good: CircleCheck, watch: ScanHeart, alert: CircleAlert, pending: Clock3 };
 </script>
 
 <template>
-  <div class="card">
-    <h2>Ön Tarama & Triyaj Çıktısı (Triyaj_Sonucu)</h2>
-
-    <div v-if="!triage" class="empty">Triyaj değerlendirmesi bekleniyor.</div>
-
-    <div v-else :class="['triage-box', statusClass]">
-      <div class="top-line">
-        <span class="triage-level">{{ triage.sonuc.toUpperCase() }}</span>
-        <span class="source-tag">Kaynak: {{ triage.kaynak }}</span>
-      </div>
-      <p class="triage-reason">{{ triage.gerekce }}</p>
-      <div class="triage-time">Değerlendirme Zamanı: {{ triage.sonuc_zaman }}</div>
+  <section class="card result">
+    <h2><ClipboardCheck />Ön değerlendirme</h2>
+    <div class="summary" :class="status.tone" role="status">
+      <strong><component :is="icons[status.tone]" />{{ status.label }}</strong>
+      <p>{{ triage?.gerekce || 'Bu oturum için henüz bir değerlendirme yok.' }}</p>
     </div>
-  </div>
+    <button class="link-btn" @click="$emit('report')">Oturum raporunu gör <ArrowRight /></button>
+  </section>
 </template>
 
 <style scoped>
-h2 { font-size: 1.05rem; margin-bottom: 1rem; }
-.triage-box { border-radius: 8px; padding: 1rem; border-left: 5px solid; }
-.top-line { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
-.status-normal { background: var(--normal-bg); color: var(--normal); border-color: var(--normal); }
-.status-watch { background: var(--watch-bg); color: var(--watch); border-color: var(--watch); }
-.status-doctor { background: var(--doctor-bg); color: var(--doctor); border-color: var(--doctor); }
-.triage-level { font-size: 1.15rem; font-weight: 700; }
-.source-tag { font-size: 0.75rem; opacity: 0.85; font-weight: 600; }
-.triage-reason { font-size: 0.92rem; color: var(--text); }
-.triage-time { margin-top: 0.6rem; font-size: 0.78rem; color: var(--muted); }
-.empty { color: var(--muted); padding: 1rem 0; }
+.result { padding: 22px 24px 16px; display: flex; flex-direction: column; gap: 18px; }
+.summary {
+  border-radius: 13px; padding: 22px; background: var(--tone-bg);
+  border: 1px solid color-mix(in srgb, var(--tone) 17%, transparent);
+  flex: 1;
+}
+strong { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; letter-spacing: -.03em; color: var(--tone); }
+strong svg { width: 26px; height: 26px; }
+p { color: #35485a; font-size: .94rem; margin-top: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.link-btn { align-self: flex-start; }
+@media (max-width: 780px) {
+  .result { gap: 12px; padding: 16px 16px 8px; }
+  .summary { padding: 14px; }
+  strong { font-size: 1.1rem; }
+  p { margin-top: 6px; }
+}
 </style>

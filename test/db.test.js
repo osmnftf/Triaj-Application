@@ -115,3 +115,33 @@ test("vw_analyst_masked: oturum başına tek satır, her değer kendi son dolu s
   assert.equal(rows[0].participant, "MASKELI");
   assert.ok(!JSON.stringify(rows[0]).includes("S995"));
 });
+
+test("oturum seçimi: tamamlanmış kaydın değerleri, referansı ve geçmiş sayfaları", { skip }, async () => {
+  const { app } = require("../services/gateway/server");
+  const { sessionId } = await soap.service.SessionService.SessionPort.StartSession(
+    { subjectCode: "S996", deviceCode: "DEV-TEST", consentGiven: "true" });
+  await db.query("UPDATE session SET status='completed' WHERE id=$1", [sessionId]);
+  await db.query("INSERT INTO measurement(session_id, measured_at, heart_rate_bpm) VALUES ($1,now(),74)", [sessionId]);
+  await db.query("INSERT INTO reference_measurement(session_id, reference_heart_rate) VALUES ($1,75)", [sessionId]);
+  await db.query(`INSERT INTO session(participant_id, device_id, consent_id, started_at)
+                  SELECT participant_id, device_id, consent_id, now() FROM session, generate_series(1,20)
+                  WHERE id=$1`, [sessionId]);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise(resolve => server.once("listening", resolve));
+  const base = `http://127.0.0.1:${server.address().port}/api/sessions`;
+  try {
+    const result = await (await fetch(`${base}/${sessionId}/latest`)).json();
+    assert.equal(result.oturum.oturum_id, sessionId);
+    assert.equal(result.oturum.durum, "completed");
+    assert.equal(result.olcum.nabiz, 74);
+    assert.equal(result.olcum.spo2, null);
+    assert.equal(result.oturum.referans_kiyas[0].referans_deger, 75);
+    assert.equal(result.gecmis_oturumlar.length, 20);
+    const next = await (await fetch(`${base}?before=${result.sonraki_sayfa}`)).json();
+    assert.equal(next.gecmis_oturumlar[0].oturum_id, sessionId);
+    const ids = [...result.gecmis_oturumlar, ...next.gecmis_oturumlar].map(s => s.oturum_id);
+    assert.equal(new Set(ids).size, ids.length);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
