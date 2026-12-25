@@ -29,6 +29,21 @@ cd health_proto && python agent/server.py      # ajan :8002
 cd health_proto/ui && npm install && npm run dev   # arayüz :5173 (API modu: "API Geçidi")
 ```
 
+Kısayol (Windows): `demo.bat` her şeyi başlatır (PostgreSQL, dört servis, arayüz) ve tarayıcıyı açar; `demo.bat normal|motion|lowspo2` demo oturumu üretir; `demo.bat stop` durdurur. Masaüstünde 'Triyaj Demo Baslat' ve 'Triyaj Demo Durdur' kısayolları vardır. Loglar `data/logs/`.
+
+Sunum demosu (PostgreSQL ve yukarıdaki dört servis açıkken, tek komut; veri sentetiktir):
+
+```bash
+cd health_proto
+python scripts/demo_pipeline.py                      # normal           -> normal
+python scripts/demo_pipeline.py --scenario motion    # hareketli ölçüm -> tekrar ölçün (kalite kapısı)
+python scripts/demo_pipeline.py --scenario lowspo2   # düşük SpO2      -> doktora başvurun (kırmızı bayrak)
+```
+
+Betik oturumu SOAP ile açar, simülatör verisini geçit + gRPC ile PostgreSQL'e yazar, analiz eder ve ajandan
+triyaj alır; sonunda yazdırdığı oturum UUID'si arayüzde ("API Geçidi" modu) kullanılır. Donanım gerekmez;
+`LLM_API_KEY` boşsa ajan yerleşik sentezleyici + kural motoruyla çalışır.
+
 Ölçüm → triyaj adımları (simülatör, geçit, analiz, `POST /api/triage`):
 [`health_proto/docs/integration_check.md`](health_proto/docs/integration_check.md) "Tekrar üretmek".
 
