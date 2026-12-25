@@ -90,12 +90,19 @@ SELECT t.id, t.session_id, p.subject_code, t.decision, t.reason, t.created_at
 FROM triage_result t JOIN session s ON s.id=t.session_id
 JOIN participant p ON p.id=s.participant_id;
 
+-- Oturum başına tek satır. gRPC her istekte tek değer yazdığı için measurement satırlarının çoğunda yalnızca
+-- bir sütun dolu olur; her değer kendi son dolu satırından alınır (vw_live_session ile aynı yaklaşım).
 CREATE OR REPLACE VIEW vw_analyst_masked AS
 SELECT s.id AS session_id, 'MASKELI'::text AS participant,
-       m.measured_at, m.heart_rate_bpm, m.spo2, m.temperature_c,
+       (SELECT max(measured_at) FROM measurement mm WHERE mm.session_id=s.id) AS measured_at,
+       (SELECT heart_rate_bpm FROM measurement mm WHERE mm.session_id=s.id AND heart_rate_bpm IS NOT NULL
+         ORDER BY measured_at DESC, id DESC LIMIT 1) AS heart_rate_bpm,
+       (SELECT spo2 FROM measurement mm WHERE mm.session_id=s.id AND spo2 IS NOT NULL
+         ORDER BY measured_at DESC, id DESC LIMIT 1) AS spo2,
+       (SELECT temperature_c FROM measurement mm WHERE mm.session_id=s.id AND temperature_c IS NOT NULL
+         ORDER BY measured_at DESC, id DESC LIMIT 1) AS temperature_c,
        a.quality_score, a.quality_label
 FROM session s
-LEFT JOIN measurement m ON m.session_id=s.id
 LEFT JOIN LATERAL (
   SELECT quality_score, quality_label FROM analysis_result aa WHERE aa.session_id=s.id
   ORDER BY created_at DESC, id DESC LIMIT 1

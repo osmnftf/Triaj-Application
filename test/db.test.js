@@ -100,3 +100,18 @@ test("uygulama rolü servislerin yaptığı yazmaları yapabilir", { skip }, asy
     client.release();
   }
 });
+
+test("vw_analyst_masked: oturum başına tek satır, her değer kendi son dolu satırından, kimlik yok", { skip }, async () => {
+  const s = await soap.service.SessionService.SessionPort.StartSession(
+    { subjectCode: "S995", deviceCode: "DEV-TEST", consentGiven: "true" });
+  const base = { subject_code: "S995", session_id: s.sessionId, timestamp_ms: String(Date.now()) };
+  await grpcStore({ ...base, payload: "heart_rate", heart_rate: { bpm: 71, spo2: 96.5, _spo2: "spo2" } });
+  await grpcStore({ ...base, timestamp_ms: String(Date.now() + 1000), payload: "temperature", temperature: { celsius: 33.2 } });
+  const rows = (await db.query("SELECT * FROM vw_analyst_masked WHERE session_id=$1", [s.sessionId])).rows;
+  assert.equal(rows.length, 1);
+  assert.equal(Number(rows[0].heart_rate_bpm), 71);
+  assert.equal(Number(rows[0].spo2), 96.5);
+  assert.equal(Number(rows[0].temperature_c), 33.2);
+  assert.equal(rows[0].participant, "MASKELI");
+  assert.ok(!JSON.stringify(rows[0]).includes("S995"));
+});
